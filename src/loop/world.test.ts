@@ -120,7 +120,10 @@ describe('the printer', () => {
       step(world, 1 / 240); // small steps, so the nozzle has hardly moved on when we look
       const laid = shapes.filter((shape, i) => before[i] === null && body.placedAt[i] !== null && shape.ring === 2);
       for (const shape of laid) {
-        expect(distance(shape.centre, body.printer.tip)).toBeLessThan(wedgeWidth);
+        // The nozzle follows the outer wall, so compare with the part of the wall next to the piece.
+        const [x, y, z] = shape.centre;
+        const outwards = shape.radius / Math.hypot(x, z);
+        expect(distance([x * outwards, y, z * outwards], body.printer.tip)).toBeLessThan(wedgeWidth);
         checked++;
       }
     }

@@ -1,99 +1,82 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import { RINGS } from '../loop/pieces';
 
+/** Straight steps used for the curve of one wedge. Layers are turned by 2/5 of a wedge (see
+    pieces.ts), so with 5 steps the corners of two layers meet and no gaps show between them. */
+const STEPS = 5;
+/** Straight steps used for the curve of the outside, from the bottom of a layer to the top. */
+const ROWS = 3;
+
+/** A corner of a piece: how far out (0 to 1), how high in its layer (-0.5 to 0.5), how far round. */
+type Corner = [out: number, height: number, angle: number];
+
 /**
- * One point of a shape seen from the side. The outline runs counter-clockwise.
- * `shade` darkens a point: little light reaches the bottom of a groove.
+ * The shape shared by all pieces of one ring. It is still straight and has no real size: the
+ * graphics card bends it to its own layer (see `bend` in surface.ts), so that all pieces
+ * together make a perfect ball. That is what makes instancing possible: hundreds of pieces that
+ * all have a different shape, in one draw call.
  */
-interface Point {
-  out: number;
-  height: number;
-  shade: number;
-  /** Which way the surface faces here, in degrees above the horizon. Only for round parts. */
-  tilt?: number;
-}
+export function createPiece(ring: number, wedges: number): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = []; // as outwards, up and along the circle
+  const skin: number[] = []; // 1 on the outside of the planet, 0 where it was broken open
 
-/** About how flat a layer is. Needed because shapes are stretched to the size of their layer. */
-const LAYER_HEIGHT = 0.05;
-
-/** The outer wall: a line of filament, squeezed round by the nozzle, with a groove on each side. */
-const BEAD: Point[] = [
-  { out: 0.968, height: -0.5, shade: 0.3, tilt: -72 },
-  { out: 0.99, height: -0.36, shade: 0.72, tilt: -42 },
-  { out: 1, height: 0, shade: 1, tilt: 0 },
-  { out: 0.99, height: 0.36, shade: 0.85, tilt: 42 },
-  { out: 0.968, height: 0.5, shade: 0.45, tilt: 72 },
-];
-
-function pieceOutline(ring: number): Point[] {
   const inner = ring / RINGS;
   const outer = (ring + 1) / RINGS;
-  const wall = ring === RINGS - 1 ? BEAD : [flat(outer, -0.5), flat(outer, 0.5)];
-  return [flat(inner, -0.5), ...wall, flat(inner, 0.5)];
-}
+  const wedge = (2 * Math.PI) / wedges;
+  const isOutside = ring === RINGS - 1;
 
-const flat = (out: number, height: number): Point => ({ out, height, shade: 1 });
-
-/** The hot line: a thin strip along the outer top edge of a piece. */
-const HOT_LINE = [flat(0.94, 0.3), flat(1.012, 0.3), flat(1.012, 0.75), flat(0.94, 0.75)];
-
-/** Straight steps used to approximate the curve of one wedge. */
-const STEPS = 3;
-
-/**
- * Sweeps an outline part of the way around the vertical axis, like a slice of cake.
- * The result fits a layer of radius 1 and height 1. All pieces in the same ring share one
- * shape, stretched to the size of their layer. That is what makes instancing possible:
- * hundreds of pieces, one draw call.
- */
-function sweep(outline: Point[], wedges: number): BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = []; // which way the surface faces, for the light
-  const colours: number[] = [];
-  const wedgeAngle = (2 * Math.PI) / wedges;
-
-  function vertex({ out, height, shade }: Point, angle: number, [nx, ny, nz]: number[]) {
-    positions.push(Math.cos(angle) * out, height, -Math.sin(angle) * out);
-    normals.push(nx, ny, nz);
-    colours.push(shade, shade, shade);
+  function triangle(corners: [Corner, Corner, Corner], normal: Vector3, isSkin: boolean) {
+    const [a, b, c] = corners.map(roughly);
+    const facing = b.clone().sub(a).cross(c.clone().sub(a));
+    if (facing.length() < 1e-9) return; // flat, for example at the axis
+    // The graphics card only draws triangles that go counter-clockwise.
+    const angle = (corners[0][2] + corners[1][2] + corners[2][2]) / 3;
+    const [x, z] = [Math.cos(angle), -Math.sin(angle)];
+    const outwards = new Vector3(x * normal.x + z * normal.z, normal.y, z * normal.x - x * normal.z);
+    const ordered = facing.dot(outwards) > 0 ? corners : [corners[0], corners[2], corners[1]];
+    for (const corner of ordered) {
+      positions.push(...corner);
+      normals.push(normal.x, normal.y, normal.z);
+      skin.push(isSkin ? 1 : 0);
+    }
+  }
+  function square(a: Corner, b: Corner, c: Corner, d: Corner, normal: Vector3, isSkin = false) {
+    triangle([a, b, c], normal, isSkin);
+    triangle([a, c, d], normal, isSkin);
   }
 
-  // The skin: two triangles for every edge of the outline, at every step. Neighbours agree on
-  // which way they face, so the wall looks round although it is made of flat triangles.
-  outline.forEach((from, i) => {
-    const to = outline[(i + 1) % outline.length];
-    const isRound = from.tilt !== undefined && to.tilt !== undefined;
-    const corner = (point: Point, step: number) => {
-      const angle = (step / STEPS) * wedgeAngle;
-      const tilt = ((point.tilt ?? 0) * Math.PI) / 180;
-      const [sideways, up] = isRound
-        ? [Math.cos(tilt), Math.sin(tilt) * LAYER_HEIGHT]
-        : [to.height - from.height, from.out - to.out];
-      vertex(point, angle, [Math.cos(angle) * sideways, up, -Math.sin(angle) * sideways]);
-    };
-    for (let step = 0; step < STEPS; step++) {
-      corner(from, step);
-      corner(from, step + 1);
-      corner(to, step + 1);
-      corner(from, step);
-      corner(to, step + 1);
-      corner(to, step);
+  const heights = Array.from({ length: ROWS + 1 }, (_, row) => row / ROWS - 0.5);
+  for (let step = 0; step < STEPS; step++) {
+    const from = (step / STEPS) * wedge;
+    const to = ((step + 1) / STEPS) * wedge;
+    square([inner, 0.5, from], [outer, 0.5, from], [outer, 0.5, to], [inner, 0.5, to], UP);
+    square([inner, -0.5, from], [outer, -0.5, from], [outer, -0.5, to], [inner, -0.5, to], DOWN);
+    for (let row = 0; row < ROWS; row++) {
+      const [low, high] = [heights[row], heights[row + 1]];
+      square([outer, low, from], [outer, low, to], [outer, high, to], [outer, high, from], OUT, isOutside);
+      square([inner, low, from], [inner, low, to], [inner, high, to], [inner, high, from], IN);
     }
-  });
-
-  // The two cut sides: the outline itself, filled in as a fan of triangles.
-  const endFacing = [-Math.sin(wedgeAngle), 0, -Math.cos(wedgeAngle)];
-  for (let i = 1; i < outline.length - 1; i++) {
-    for (const point of [outline[0], outline[i], outline[i + 1]]) vertex(point, 0, [0, 0, 1]);
-    for (const point of [outline[0], outline[i + 1], outline[i]]) vertex(point, wedgeAngle, endFacing);
+  }
+  for (let row = 0; row < ROWS; row++) {
+    const [low, high] = [heights[row], heights[row + 1]];
+    square([inner, low, 0], [outer, low, 0], [outer, high, 0], [inner, high, 0], BACK);
+    square([inner, low, wedge], [outer, low, wedge], [outer, high, wedge], [inner, high, wedge], ON);
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  geometry.setAttribute('skin', new Float32BufferAttribute(skin, 1));
   return geometry;
 }
 
-export const createPiece = (ring: number, wedges: number) => sweep(pieceOutline(ring), wedges);
-export const createHotLine = (wedges: number) => sweep(HOT_LINE, wedges);
+const UP = new Vector3(0, 1, 0);
+const DOWN = new Vector3(0, -1, 0);
+const OUT = new Vector3(1, 0, 0);
+const IN = new Vector3(-1, 0, 0);
+const ON = new Vector3(0, 0, 1);
+const BACK = new Vector3(0, 0, -1);
+
+/** Where a corner ends up, close enough to see which way a triangle faces. */
+const roughly = ([out, height, angle]: Corner) => new Vector3(Math.cos(angle) * out, height, -Math.sin(angle) * out);

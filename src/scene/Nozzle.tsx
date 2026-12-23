@@ -33,24 +33,24 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
     <group ref={group} visible={false}>
       <mesh castShadow position={[0, 0.11, 0]}>
         <cylinderGeometry args={[0.13, 0.03, 0.22, 24]} />
-        <meshStandardMaterial color={BRASS} metalness={0.75} roughness={0.32} />
+        <meshStandardMaterial color={BRASS} metalness={1} roughness={0.24} />
       </mesh>
       <mesh castShadow position={[0, 0.265, 0]}>
         <cylinderGeometry args={[0.15, 0.15, 0.09, 6]} />
-        <meshStandardMaterial color={BRASS} metalness={0.75} roughness={0.32} />
+        <meshStandardMaterial color={BRASS} metalness={1} roughness={0.24} />
       </mesh>
       <mesh castShadow position={[0.04, 0.4, 0]}>
         <boxGeometry args={[0.4, 0.18, 0.28]} />
-        <meshStandardMaterial color="#B4B9BC" metalness={0.6} roughness={0.45} />
+        <meshStandardMaterial color="#B4B9BC" metalness={0.95} roughness={0.36} />
       </mesh>
       <mesh castShadow position={[0, 0.53, 0]}>
         <cylinderGeometry args={[0.05, 0.05, 0.1, 12]} />
-        <meshStandardMaterial color={ALUMINIUM} metalness={0.7} roughness={0.35} />
+        <meshStandardMaterial color={ALUMINIUM} metalness={1} roughness={0.28} />
       </mesh>
       {[0, 1, 2, 3, 4].map((fin) => (
         <mesh castShadow key={fin} position={[0, 0.6 + fin * 0.07, 0]}>
           <cylinderGeometry args={[0.16, 0.16, 0.035, 24]} />
-          <meshStandardMaterial color={ALUMINIUM} metalness={0.7} roughness={0.35} />
+          <meshStandardMaterial color={ALUMINIUM} metalness={1} roughness={0.28} />
         </mesh>
       ))}
       <mesh castShadow position={[0, 1.2, 0]}>

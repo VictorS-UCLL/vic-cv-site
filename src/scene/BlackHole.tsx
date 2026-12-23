@@ -1,12 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { DoubleSide, ShaderMaterial, type Group, type Mesh } from 'three';
+import { AdditiveBlending, DoubleSide, ShaderMaterial, Vector3, type Group, type Mesh, type Texture } from 'three';
 import type { World } from '../loop/world';
+import { NOISE } from './noise';
+import { SKY_AT, skyUniforms } from './Sky';
 
 const SHOCKWAVE_SECONDS = 1.1;
 
 // Small programs for the graphics card. The first one says where a point is, the second one
-// what colour it gets. The colours are pale, because orange would mean "printing".
+// what colour it gets. The gas is white-hot inside and red outside. Not orange: that means
+// "printing".
 
 const WHERE = /* glsl */ `
   varying vec3 point;
@@ -49,19 +52,55 @@ const GAS = /* glsl */ `
     float approaching = 1.0 - 0.6 * point.x / reach;
 
     float light = mix(disc, halo, isHalo) * streaks * approaching * 1.5;
-    vec3 colour = mix(vec3(0.62, 0.55, 0.47), vec3(1.0, 0.98, 0.94), clamp(light, 0.0, 1.0));
+    vec3 colour = mix(vec3(0.5, 0.03, 0.02), vec3(1.0, 0.94, 0.9), smoothstep(0.1, 0.85, light));
     gl_FragColor = vec4(colour, clamp(light, 0.0, 1.0));
   }
 `;
 
-/** The shockwave: a thin shell of gas. You look through more of it near the rim. */
+/**
+ * Gravity bends light, so the sky around a black hole looks pulled out of shape. For every pixel
+ * this works out where its light really came from, and shows that piece of the sky.
+ */
+const LENS = {
+  vertexShader: /* glsl */ `
+    varying vec3 inWorld;
+    void main() {
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      inWorld = world.xyz;
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    ${SKY_AT}
+    uniform vec3 centre;
+    uniform float radius;
+    varying vec3 inWorld;
+    void main() {
+      vec3 ray = normalize(inWorld - cameraPosition);
+      vec3 aside = inWorld - centre;
+      float miss = length(aside) / radius; // how far the light passes from the hole
+      if (miss > 6.0) discard;
+      // The closer it passes, the more it bends. Fades to nothing at the edge of this sheet.
+      float bend = 0.95 / (miss * miss) * smoothstep(6.0, 3.0, miss);
+      gl_FragColor = vec4(skyAt(ray - normalize(aside) * bend), 1.0);
+      #include <colorspace_fragment>
+    }
+  `,
+};
+
+/** The shockwave: a thin shell of torn gas. You look through more of it near the rim. */
 const SHELL = /* glsl */ `
+  ${NOISE}
   uniform float strength;
+  varying vec3 point;
   varying vec3 facing;
   varying vec3 toViewer;
   void main() {
-    float rim = pow(1.0 - abs(dot(normalize(facing), normalize(toViewer))), 4.0);
-    gl_FragColor = vec4(0.93, 0.9, 0.84, rim * strength);
+    float rim = pow(1.0 - abs(dot(normalize(facing), normalize(toViewer))), 3.0);
+    rim *= smoothstep(0.0, 0.12, abs(dot(normalize(facing), normalize(toViewer)))); // no hard edge
+    float torn = pow(1.0 - abs(2.0 * cloudy(point * 3.5) - 1.0), 4.0) + 0.25 * cloudy(point * 9.0);
+    float light = rim * torn * strength;
+    gl_FragColor = vec4(mix(vec3(0.8, 0.05, 0.03), vec3(1.0, 0.85, 0.78), smoothstep(0.2, 0.9, light)) * light * 2.0, 1.0);
   }
 `;
 
@@ -69,32 +108,48 @@ const seeThrough = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']
   new ShaderMaterial({ vertexShader: WHERE, fragmentShader, uniforms, transparent: true, depthWrite: false, side: DoubleSide });
 
 /** Draws the shockwave of the explosion and the black hole it leaves behind. */
-export function BlackHole({ world }: { world: World }) {
+export function BlackHole({ world, sky }: { world: World; sky: Texture }) {
   const hole = useRef<Group>(null);
   const halo = useRef<Mesh>(null);
   const shell = useRef<Mesh>(null);
+  const lens = useRef<Mesh>(null);
+  const bentSky = useMemo(() => {
+    const uniforms = { ...skyUniforms(sky), centre: { value: new Vector3() }, radius: { value: 1 } };
+    return new ShaderMaterial({ ...LENS, uniforms, depthTest: false, depthWrite: false });
+  }, [sky]);
   const discGas = useMemo(() => seeThrough(GAS, { age: { value: 0 }, isHalo: { value: 0 } }), []);
   const haloGas = useMemo(() => seeThrough(GAS, { age: { value: 0 }, isHalo: { value: 1 } }), []);
-  const shellGas = useMemo(() => seeThrough(SHELL, { strength: { value: 0 } }), []);
+  const shellGas = useMemo(() => {
+    const gas = seeThrough(SHELL, { strength: { value: 0 } });
+    gas.blending = AdditiveBlending;
+    return gas;
+  }, []);
 
   useFrame(({ camera }) => {
     const state = world.actual.blackHole;
-    if (!hole.current || !halo.current || !shell.current) return;
-    hole.current.visible = state !== null;
+    if (!hole.current || !halo.current || !shell.current || !lens.current) return;
+    hole.current.visible = lens.current.visible = state !== null;
     shell.current.visible = state !== null && state.age < SHOCKWAVE_SECONDS;
     if (!state) return;
 
     hole.current.scale.setScalar(Math.max(state.radius, 0.001));
+    lens.current.quaternion.copy(camera.quaternion);
+    lens.current.scale.setScalar(Math.max(state.radius, 0.001));
+    bentSky.uniforms.radius.value = Math.max(state.radius, 0.001);
     halo.current.quaternion.copy(camera.quaternion); // light bends around it the same from everywhere
     discGas.uniforms.age.value = haloGas.uniforms.age.value = state.age;
 
     const spread = state.age / SHOCKWAVE_SECONDS;
     shell.current.scale.setScalar(1 + spread * 9);
-    shellGas.uniforms.strength.value = 0.8 * (1 - spread) ** 2;
+    shellGas.uniforms.strength.value = 1.6 * (1 - spread) ** 1.5;
   });
 
   return (
     <>
+      {/* Drawn right after the sky and before everything else, because it is a part of the sky. */}
+      <mesh ref={lens} material={bentSky} visible={false} renderOrder={-5}>
+        <planeGeometry args={[12, 12]} />
+      </mesh>
       <group ref={hole} visible={false}>
         <mesh>
           <sphereGeometry args={[1, 48, 32]} />

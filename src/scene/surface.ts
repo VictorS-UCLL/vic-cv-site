@@ -1,0 +1,282 @@
+// What the bodies look like: a real map on the outside, rock on the inside.
+//
+// Three.js does the light, the shadows and the reflections. This adds small programs to its
+// shader (the program on the graphics card that places and colours everything). They answer
+// three questions Three.js can't know the answer to:
+//   1. Where does this corner of a piece go?                     `bend`
+//   2. Which spot on the map of the planet is this?              `mapAt`
+//   3. What does it look like inside, where it is broken open?   `rock`
+// Every point remembers where on the planet it belongs, so a piece that flies off takes its part
+// of the map with it.
+
+import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, type Texture } from 'three';
+import type { BodySpec, SurfaceName } from '../data/system';
+import { NOISE } from './noise';
+import type { TextureName, Textures } from './textures';
+
+/** Reserved: this orange means "being printed right now" and nothing else. */
+const HOT = '#FF6A2B';
+
+interface Look {
+  maps?: [ground: TextureName, extra: TextureName];
+  /** How far the axis leans over, in degrees. */
+  tilt: number;
+  /** The longitude that faces the camera at the start, in degrees east. */
+  facing: number;
+  /** Seconds for one turn around its axis. */
+  day: number;
+  /** GLSL that sets the colour of the outside and which way it faces. */
+  paint: string;
+}
+
+/** Mountains and craters: the ground leans, and the light does the rest. */
+const relief = (brightness: number) => /* glsl */ `
+  diffuseColor.rgb = groundHere * ${brightness.toFixed(2)};
+  vec2 slope = (extraHere.rg - 0.502) * 2.0;
+  facing = normalize(outwards - (east * slope.x + north * slope.y) * 1.15);
+`;
+
+const LOOKS: Record<SurfaceName, Look> = {
+  earth: {
+    maps: ['earth', 'earth-extra'],
+    tilt: 23.4,
+    facing: 12,
+    day: 260,
+    paint: /* glsl */ `
+      float water = extraHere.b;
+      // Clouds lie above the ground, so their shadow falls a little to the side of them.
+      float cloud = smoothstep(0.08, 0.85, extraHere.r);
+      float shade = smoothstep(0.1, 0.9, texture2D(extraMap, where + vec2(0.0022, 0.0028)).r);
+      diffuseColor.rgb = mix(groundHere * (1.0 - 0.55 * shade), vec3(0.86, 0.88, 0.9), cloud);
+      roughnessFactor = mix(0.95, 0.42, water * (1.0 - cloud));
+      cityLights = vec3(1.0, 0.72, 0.42) * extraHere.g * (1.0 - cloud) * 1.6;
+    `,
+  },
+  mars: { maps: ['mars', 'mars-slopes'], tilt: 25.2, facing: -62, day: 280, paint: relief(1.15) },
+  moon: { maps: ['moon', 'moon-slopes'], tilt: 6.7, facing: -8, day: 420, paint: relief(1.9) },
+  star: {
+    tilt: 7,
+    facing: 0,
+    day: 300,
+    // There is no map of vicLab, so its surface is worked out: gas that boils up in bright cells
+    // and sinks back between them, with a few darker spots where it is cooler.
+    paint: /* glsl */ `
+      vec3 at = onGlobe * 3.2;
+      vec3 flow = vec3(cloudy(at + time * 0.05), cloudy(at.yzx - time * 0.04), cloudy(at.zxy + 9.0));
+      float broad = cloudy(at * 0.9 + flow * 1.5);
+      float cells = cloudy(onGlobe * 26.0 + flow * 2.0 + time * 0.08);
+      float grains = noise(onGlobe * 62.0 + flow * 5.0 - time * 0.2);
+      float threads = 1.0 - abs(2.0 * cloudy(onGlobe * 6.0 + flow * 4.0 - time * 0.03) - 1.0);
+      float bright = 0.2 + 0.3 * smoothstep(0.3, 0.7, broad) + 0.38 * smoothstep(0.25, 0.75, cells) + 0.1 * grains;
+      bright += 0.42 * pow(threads, 9.0) * smoothstep(0.42, 0.62, broad);
+      bright *= mix(0.3, 1.0, smoothstep(0.24, 0.36, broad + 0.12 * cells)); // the spots
+
+      // You look less deep into the gas near the rim, so you only see the cooler top of it.
+      float towardsYou = clamp(dot(normalize(vViewPosition), normalize(toView * outwards)), 0.0, 1.0);
+      bright *= mix(0.36, 1.0, pow(towardsYou, 0.6));
+      vec3 glow = mix(vec3(0.05, 0.001, 0.001), vec3(0.62, 0.016, 0.01), smoothstep(0.05, 0.5, bright));
+      glow = mix(glow, vec3(1.0, 0.13, 0.075), smoothstep(0.42, 0.78, bright));
+      glow = mix(glow, vec3(1.0, 0.66, 0.54), smoothstep(0.74, 1.1, bright));
+      diffuseColor.rgb = vec3(0.02);
+      totalEmissiveRadiance += glow * burning;
+    `,
+  },
+};
+
+const BEND = /* glsl */ `
+  uniform float bodyRadius;
+  uniform float ragged;
+  ${NOISE}
+  #ifdef USE_INSTANCING
+    attribute vec3 rest; // of each piece: height of its layer, thickness of its layer, turn
+    attribute float hot; // 1 when it was just printed, 0 when it is cold
+    attribute float skin;
+    vec3 bend(vec3 corner) {
+      float height = rest.x + corner.y * rest.y;
+      // Pythagoras: how wide a ball is at this height.
+      float reach = corner.x * sqrt(max(bodyRadius * bodyRadius - height * height, 0.0));
+      float angle = rest.z + corner.z;
+      vec3 spot = vec3(cos(angle) * reach, height, -sin(angle) * reach);
+      if (ragged == 0.0) return spot;
+      // Rock doesn't break along straight lines. So push every corner a bit aside, in a way that
+      // only depends on where it is: neighbours still fit together, but no cut is straight.
+      vec3 at = spot * 3.2 / bodyRadius;
+      spot += (vec3(noise(at), noise(at + 31.0), noise(at + 57.0)) - 0.5) * 0.17 * bodyRadius;
+      // The outside has to stay on the ball.
+      float size = length(spot);
+      return spot * (corner.x > 0.999 ? bodyRadius / size : min(1.0, bodyRadius / size));
+    }
+  #endif
+`;
+
+const SHARED = /* glsl */ `
+  varying vec3 atRest; // where this point belongs in the whole planet
+  varying vec3 facingAtRest;
+  varying float isSkin;
+  varying float heat;
+  varying mat3 toView; // turns a direction in the planet into one as the camera sees it
+`;
+
+const PLACE_NORMAL = /* glsl */ `
+  vec3 objectNormal = normal;
+  #ifdef USE_INSTANCING
+    float turned = rest.z + position.z;
+    vec3 outward = vec3(cos(turned), 0.0, -sin(turned));
+    vec3 onward = vec3(-sin(turned), 0.0, -cos(turned));
+    objectNormal = skin > 0.5 ? normalize(bend(position)) : normal.x * outward + vec3(0.0, normal.y, 0.0) + normal.z * onward;
+  #endif
+`;
+
+const PLACE = /* glsl */ `
+  #ifdef USE_INSTANCING
+    vec3 transformed = bend(position);
+    isSkin = skin;
+    heat = hot;
+    toView = mat3(modelViewMatrix) * mat3(instanceMatrix);
+  #else
+    vec3 transformed = position;
+    isSkin = 1.0;
+    heat = 0.0;
+    toView = mat3(modelViewMatrix);
+  #endif
+  atRest = transformed;
+  facingAtRest = objectNormal;
+`;
+
+const TOOLS = /* glsl */ `
+  uniform float bodyRadius;
+  uniform float layerHeight;
+  uniform mat3 globe; // turns a direction in the planet into a direction on its map
+  uniform sampler2D groundMap;
+  uniform sampler2D extraMap;
+  uniform vec3 rockColour;
+  uniform vec3 hotColour;
+  uniform float molten;
+  uniform float burning;
+  uniform float time;
+  ${NOISE}
+
+  /** The spot on a flat map that belongs to a direction. */
+  vec2 mapAt(vec3 direction) {
+    float across = atan(direction.x, direction.z) / 6.2831853 + 0.5;
+    // Where the left and right edges of the map meet, this jumps from 1 to 0. The graphics card
+    // would take that for a huge step and draw a blurry line. Counted from the other side of
+    // the planet there is no jump there, so use whichever changes the least.
+    float fromBehind = fract(across + 0.5) - 0.5;
+    across = fwidth(across) <= fwidth(fromBehind) + 0.0001 ? across : fromBehind;
+    return vec2(across, 0.5 - asin(clamp(direction.y, -1.0, 1.0)) / 3.1415927);
+  }
+
+  float roughRock(vec3 at) { return cloudy(at * 7.0) + 0.5 * cloudy(at * 23.0); }
+`;
+
+const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
+  vec3 outwards = normalize(atRest);
+  vec3 onGlobe = globe * outwards;
+  vec3 east = normalize(vec3(onGlobe.z, 0.0001, -onGlobe.x)) * globe;
+  vec3 north = normalize(cross(outwards, east));
+  vec2 where = mapAt(onGlobe);
+  ${hasMaps ? 'vec3 groundHere = texture2D(groundMap, where).rgb; vec3 extraHere = texture2D(extraMap, where).rgb;' : ''}
+  vec3 facing = normalize(facingAtRest);
+  vec3 cityLights = vec3(0.0);
+  float roughnessFactor = 0.96;
+
+  if (isSkin > 0.5) {
+    ${paint}
+    totalEmissiveRadiance += hotColour * heat * 2.4;
+  } else {
+    // Broken open. A dark crust, then rock, and a core that still glows right after an impact.
+    float depth = length(atRest) / bodyRadius;
+    float h = roughRock(atRest);
+    const float NEAR = 0.012;
+    vec3 climb = vec3(roughRock(atRest + vec3(NEAR, 0, 0)), roughRock(atRest + vec3(0, NEAR, 0)), roughRock(atRest + vec3(0, 0, NEAR))) - h;
+    climb /= NEAR;
+    vec3 flatSide = normalize(cross(dFdx(atRest), dFdy(atRest)));
+    facing = dot(flatSide, facing) < 0.0 ? -flatSide : flatSide;
+    facing = normalize(facing - 0.1 * (climb - dot(climb, facing) * facing));
+
+    // It was printed, so there are fine lines in it: rings from above, layers from the side.
+    float reach = length(atRest.xz) / sqrt(max(bodyRadius * bodyRadius - atRest.y * atRest.y, 0.0001));
+    float line = abs(facingAtRest.y) > 0.5 ? reach * 16.0 : atRest.y / layerHeight;
+    float groove = smoothstep(0.5, 0.36, abs(fract(line) - 0.5));
+
+    vec3 rock = mix(rockColour * 0.5, rockColour, smoothstep(0.45, 0.95, depth));
+    rock *= mix(0.45, 1.0, smoothstep(0.985, 0.95, depth)); // the crust
+    diffuseColor.rgb = rock * (0.35 + 0.95 * h) * mix(0.62, 1.0, groove);
+
+    float cracks = pow(1.0 - abs(2.0 * cloudy(atRest * 9.0) - 1.0), 5.0);
+    float core = smoothstep(1.0, 0.15, depth);
+    totalEmissiveRadiance += vec3(1.0, 0.04, 0.018) * molten * (0.55 * core * core + cracks * core * 1.7);
+    totalEmissiveRadiance += hotColour * heat * smoothstep(0.88, 1.0, reach) * 1.4;
+  }
+`;
+
+const NIGHT = /* glsl */ `
+  // The light panels in Lights.tsx are there for the nozzle. Out here it is nearly dark.
+  reflectedLight.indirectDiffuse *= 0.1;
+  reflectedLight.indirectSpecular *= 0.12;
+  // You only see the lights of the cities where it is night.
+  float daylight = dot(reflectedLight.directDiffuse, vec3(0.4)) / (dot(diffuseColor.rgb, vec3(0.4)) + 0.02);
+  totalEmissiveRadiance += cityLights * smoothstep(0.16, 0.02, daylight);
+`;
+
+const insert = (shader: string, at: string, code: string) => shader.replace(`#include <${at}>`, code);
+
+export function createSurface(spec: BodySpec, textures: Textures) {
+  const look = LOOKS[spec.surface];
+  const map = (i: 0 | 1): Texture | null => (look.maps ? textures[look.maps[i]] : null);
+  // The shader reads these on every frame, so changing a value here changes the picture.
+  const uniforms = {
+    bodyRadius: { value: spec.radius },
+    layerHeight: { value: (2 * spec.radius) / spec.layers },
+    globe: { value: new Matrix3() },
+    groundMap: { value: map(0) },
+    extraMap: { value: map(1) },
+    rockColour: { value: new Color(spec.colour) },
+    hotColour: { value: new Color(HOT) },
+    /** 1 while the planet is in pieces, so the cuts look broken. A print has straight ones. */
+    ragged: { value: 0 },
+    /** How much the inside still glows after an impact. */
+    molten: { value: 0 },
+    /** How bright the star burns. */
+    burning: { value: 1 },
+    time: { value: 0 },
+  };
+
+  const material = new MeshStandardMaterial();
+  material.customProgramCacheKey = () => spec.surface; // one shader per kind of surface
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    let vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}\n${SHARED}`);
+    vertex = insert(vertex, 'beginnormal_vertex', PLACE_NORMAL);
+    shader.vertexShader = insert(vertex, 'begin_vertex', PLACE);
+
+    let fragment = insert(shader.fragmentShader, 'common', `#include <common>\n${SHARED}\n${TOOLS}`);
+    fragment = insert(fragment, 'map_fragment', PAINT(look.paint, look.maps !== undefined));
+    fragment = insert(fragment, 'roughnessmap_fragment', '');
+    fragment = insert(fragment, 'normal_fragment_maps', 'normal = normalize(toView * facing);');
+    shader.fragmentShader = insert(fragment, 'aomap_fragment', NIGHT);
+  };
+
+  // Shadows are drawn by a simpler shader, which has to bend the pieces in the same way.
+  const shadow = new MeshDepthMaterial();
+  shadow.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    const vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}`);
+    shader.vertexShader = insert(vertex, 'begin_vertex', 'vec3 transformed = bend(position);');
+  };
+
+  const tilt = new Matrix4().makeRotationZ((look.tilt * Math.PI) / 180);
+  const spin = new Matrix4();
+  return {
+    material,
+    shadow,
+    uniforms,
+    /** Turns the map around the axis of the planet. `days` counts how often it went round. */
+    turnTo(days: number) {
+      spin.makeRotationY((look.facing * Math.PI) / 180 - days * 2 * Math.PI);
+      uniforms.globe.value.setFromMatrix4(spin.multiply(tilt));
+    },
+    day: look.day,
+  };
+}

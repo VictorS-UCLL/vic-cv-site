@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Matrix4, Quaternion, SphereGeometry, Vector3, type InstancedMesh } from 'three';
+import { Matrix4, Quaternion, SphereGeometry, Vector3, type InstancedMesh, type Texture } from 'three';
 import { meteorPosition, meteorSize } from '../loop/impact';
 import { distance, dot, randomDirection, unit, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
@@ -15,7 +15,7 @@ const scale = new Vector3();
 const axis = new Vector3(1, 0.6, 0.3).normalize();
 
 /** Draws the meteors that are on their way. */
-export function Meteors({ world }: { world: World }) {
+export function Meteors({ world, rock: ground }: { world: World; rock: Texture }) {
   const rocks = useRef<InstancedMesh>(null);
   const rock = useMemo(createRock, []);
 
@@ -34,7 +34,7 @@ export function Meteors({ world }: { world: World }) {
 
   return (
     <instancedMesh ref={rocks} args={[rock, undefined, MAX_DRAWN]} frustumCulled={false} castShadow receiveShadow>
-      <meshStandardMaterial color="#6E6962" roughness={0.95} />
+      <meshStandardMaterial map={ground} color="#8A827C" roughness={1} />
     </instancedMesh>
   );
 }

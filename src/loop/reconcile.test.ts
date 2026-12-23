@@ -11,6 +11,7 @@ const planet: BodySpec = {
   radius: 1,
   layers: 10,
   wedges: 8,
+  surface: 'moon',
   colour: '#fff',
   orbit: { radius: 3, periodSeconds: 60, startAngle: 0 },
 };

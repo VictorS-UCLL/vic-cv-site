@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { Ray, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
 import type { World } from '../loop/world';
+import type { Region } from './CameraRig';
 
 /** Room to keep between a name and the edge, in pixels. */
 const MARGIN = 70;
@@ -17,14 +18,17 @@ const sight = new Ray();
 interface Props {
   world: World;
   buttons: RefObject<Record<string, HTMLButtonElement | null>>;
+  /** The part of the picture that the names have to stay in. */
+  region: RefObject<Region>;
 }
 
 /**
  * Keeps the name of each body under it. The names are real buttons in the page, so the keyboard
  * and screen readers can use them. This only moves them, without going through React.
  */
-export function Labels({ world, buttons }: Props) {
+export function Labels({ world, buttons, region }: Props) {
   useFrame(({ camera, size }) => {
+    const { left, top, width, height } = region.current;
     below.set(0, -1, 0).applyQuaternion(camera.quaternion); // what is down on the screen
     for (const spec of system) {
       const button = buttons.current[spec.id];
@@ -32,11 +36,13 @@ export function Labels({ world, buttons }: Props) {
       point.set(...world.actual.bodies[spec.id].position).addScaledVector(below, spec.radius * 1.12);
       const isCovered = isBehindAnother(world, spec, camera);
       point.project(camera); // now x and y run from -1 to 1 across the picture
-      const isOutside = Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || point.z > 1;
+      const spotX = ((point.x + 1) / 2) * size.width;
+      const spotY = ((1 - point.y) / 2) * size.height;
+      const x = clamp(spotX, left + MARGIN, left + width - MARGIN);
+      const y = clamp(spotY, top, top + height - LABEL_HEIGHT);
+      // Too far from its body, a name would seem to belong to something else.
+      const isOutside = Math.hypot(x - spotX, y - spotY) > MARGIN / 2 || point.z > 1;
       button.toggleAttribute('data-away', isCovered || isOutside);
-
-      const x = clamp(((point.x + 1) / 2) * size.width, MARGIN, size.width - MARGIN);
-      const y = clamp(((1 - point.y) / 2) * size.height, 0, size.height - LABEL_HEIGHT);
       button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
     }
   });

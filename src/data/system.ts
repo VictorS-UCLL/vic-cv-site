@@ -1,6 +1,9 @@
 // DESIRED STATE. This file plays the role Git plays for Argo CD: it says what should exist.
 // Nothing in the running scene may change it. To add a body, add an entry.
 
+/** What a body looks like from the outside. See src/scene/surface.ts. */
+export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon';
+
 export interface BodySpec {
   id: string;
   name: string;
@@ -13,7 +16,8 @@ export interface BodySpec {
   /** A body is a stack of layers, and each layer is cut into wedges like a cake. */
   layers: number;
   wedges: number;
-  /** Filament colour. */
+  surface: SurfaceName;
+  /** Colour of the rock inside, and of the filament it is printed with. */
   colour: string;
   /** null means the body sits at the centre: it is the star. */
   orbit: { radius: number; periodSeconds: number; startAngle: number } | null;
@@ -25,9 +29,10 @@ export const system: BodySpec[] = [
     name: 'vicLab',
     wave: 0,
     radius: 1.2,
-    layers: 40,
-    wedges: 18,
-    colour: '#E3DBC8',
+    layers: 28,
+    wedges: 30,
+    surface: 'star',
+    colour: '#4A1410',
     orbit: null,
   },
   {
@@ -35,9 +40,10 @@ export const system: BodySpec[] = [
     name: 'Leuven Airlines',
     wave: 1,
     radius: 0.95,
-    layers: 34,
-    wedges: 16,
-    colour: '#5F7A94',
+    layers: 24,
+    wedges: 26,
+    surface: 'earth', // the project is about GPS tracking
+    colour: '#6B6259',
     orbit: { radius: 2.8, periodSeconds: 80, startAngle: 0.9 },
   },
   {
@@ -45,9 +51,10 @@ export const system: BodySpec[] = [
     name: 'DotQuest',
     wave: 1,
     radius: 0.6,
-    layers: 22,
-    wedges: 12,
-    colour: '#94564A',
+    layers: 18,
+    wedges: 18,
+    surface: 'mars',
+    colour: '#7D3B2E',
     orbit: { radius: 4.4, periodSeconds: 120, startAngle: 2.7 },
   },
   {
@@ -55,9 +62,10 @@ export const system: BodySpec[] = [
     name: 'NASA Space Apps',
     wave: 1,
     radius: 0.7,
-    layers: 26,
-    wedges: 12,
-    colour: '#7F8A70',
+    layers: 20,
+    wedges: 20,
+    surface: 'moon', // the project is about fire safety on a Moon base
+    colour: '#77757A',
     orbit: { radius: 5.8, periodSeconds: 170, startAngle: 5.6 },
   },
 ];
