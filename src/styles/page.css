@@ -148,6 +148,10 @@ article {
   grid-template-columns: 3.5rem 1fr;
   column-gap: 1.25rem;
 }
+/* A link to a project puts it near the middle of the window, so the camera turns to its planet. */
+.has-scene article {
+  scroll-margin-block: 22vh;
+}
 /* You came here by clicking its planet. */
 article:focus {
   outline: none;
@@ -250,24 +254,57 @@ details li::before {
   }
 }
 
-/* Cells with thin lines between them. The lines are the background showing through the gaps. */
+/* One panel per kind of skill. Behind each skill, the planets of the projects where it was used. */
 .skills {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  border: 1px solid var(--line);
-  background: var(--line);
+  grid-template-columns: repeat(auto-fit, minmax(max(13.5rem, 40%), 1fr)); /* one or two */
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+.skills .panel {
+  padding: 1.1rem 1.1rem 0.6rem;
+}
+.skills h3 {
+  padding-bottom: 0.6rem;
+  border-bottom: 2px solid var(--red);
+  font-size: 1.5rem;
 }
 .skills li {
-  padding: 0.7rem 0.9rem;
-  background: #09090a;
-  color: var(--text);
-  font: 600 1.2rem/1.2 var(--head);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.6rem;
+  color: var(--soft);
+  font: 600 1.125rem/1.2 var(--head);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
-.skills li:last-child {
-  grid-column-end: -1; /* fills the row, so no empty cell is left over */
-  grid-column-start: 2;
+.skills li + li {
+  border-top: 1px solid var(--line);
+}
+.skills li:hover {
+  color: var(--text);
+}
+.used-in {
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+}
+.used-in img {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: scale 0.15s;
+}
+.used-in a:hover img {
+  scale: 1.25;
+}
+/* A line that only makes sense next to the scene. */
+.with-scene {
+  display: none;
+}
+.has-scene .with-scene {
+  display: inline;
 }
 
 footer {
@@ -374,6 +411,18 @@ footer a {
   opacity: 0;
   pointer-events: none;
   transition-duration: 0.12s;
+}
+
+/* The name of a moon. Only up close, otherwise it isn't there for the keyboard either. In Explore
+   mode the keyboard can reach all of them. */
+.moon {
+  font-size: 1rem;
+}
+.name[data-tiny] {
+  visibility: hidden;
+}
+.exploring .name[data-tiny] {
+  visibility: visible;
 }
 
 /* While vicLab is down, a name without a planet would just float around. */
@@ -611,8 +660,23 @@ main {
   article + article {
     margin-top: 1.5rem !important;
   }
+  .with-scene {
+    display: none !important;
+  }
+  .skills {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+  }
+  .skills .panel {
+    padding: 0.6rem 0.7rem 0.3rem;
+  }
   .skills li {
-    background: #fff;
+    min-height: 1.6rem;
+    font-size: 0.875rem;
+  }
+  .used-in img {
+    width: 1rem;
+    height: 1rem;
   }
   article,
   .panel {

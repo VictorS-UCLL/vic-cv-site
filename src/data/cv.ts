@@ -1,4 +1,5 @@
-// Everything the CV says. Only facts belong here, and the page shows nothing that is not in it.
+// Everything the CV says, apart from the skills: those are in skills.ts. Only facts belong here, and
+// the page shows nothing that is not in one of the two.
 
 export interface Project {
   /** The body in src/data/system.ts that stands for this project. */
@@ -31,19 +32,6 @@ export const cv = {
     school: 'UC Leuven-Limburg',
     when: 'Graduating October 2027',
   },
-  skills: [
-    'Kubernetes',
-    'Talos Linux',
-    'Argo CD',
-    'OpenShift (OKD)',
-    'GitHub Actions',
-    'Docker',
-    'Linux',
-    'Java',
-    'Spring Boot',
-    'Next.js',
-    'PostgreSQL',
-  ],
   also: 'I run small-scale 3D printing projects, from product design to finished object.',
   projects: [
     {

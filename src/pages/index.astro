@@ -1,5 +1,6 @@
 ---
 import { cv } from '../data/cv';
+import { skillGroups } from '../data/skills';
 import { system } from '../data/system';
 import headFont from '../fonts/barlow-condensed-latin-600-normal.woff2?url';
 import textFont from '../fonts/public-sans-latin-400-normal.woff2?url';
@@ -64,7 +65,7 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
           cv.projects.map((project) => (
             // data-body is all the scene needs to know about the page: it watches these
             // markers and turns the camera to that body when one scrolls into view.
-            <article data-body={project.bodyId}>
+            <article id={project.bodyId} data-body={project.bodyId}>
               <img src={iconOf(project.bodyId)} alt="" width="56" height="56" />
               <h3>{project.name}</h3>
               {project.when && <p class="when">{project.when}</p>}
@@ -91,9 +92,35 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
 
       <section id="skills">
         <h2>Skills</h2>
-        <ul class="skills">
-          {cv.skills.map((skill) => <li>{skill}</li>)}
-        </ul>
+        <p>
+          The planets next to a skill are the projects where I used it.{' '}
+          <span class="with-scene">In the star system, it is one of their moons.</span>
+        </p>
+        <div class="skills">
+          {
+            skillGroups.map((group) => (
+              <div class="panel">
+                <h3>{group.name}</h3>
+                <ul>
+                  {group.skills.map((skill) => (
+                    <li>
+                      {skill.name}
+                      <span class="used-in">
+                        {cv.projects
+                          .filter(({ bodyId }) => skill.usedIn.includes(bodyId))
+                          .map(({ bodyId, name }) => (
+                            <a href={`#${bodyId}`} target="_self" title={name}>
+                              <img src={iconOf(bodyId)} alt={`used in ${name}`} width="56" height="56" />
+                            </a>
+                          ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
       </section>
 
       <section id="education">

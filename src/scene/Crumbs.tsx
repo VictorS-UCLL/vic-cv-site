@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
 import { system } from '../data/system';
+import { impactScale } from '../loop/impact';
 import { randomDirection, scale } from '../loop/vec';
 import type { World } from '../loop/world';
 
@@ -42,14 +43,15 @@ export function Crumbs({ world }: { world: World }) {
     if (!mesh) return;
     let count = 0;
     for (const spec of system) {
+      const small = impactScale(spec); // a moon leaves finer grit than a planet
       for (const chunk of world.actual.bodies[spec.id].debris) {
-        const spread = 0.12 + 0.75 * Math.sqrt(chunk.age);
+        const spread = small * (0.12 + 0.75 * Math.sqrt(chunk.age));
         for (let i = 0; i < CRUMBS_PER_CHUNK && count < MAX_CRUMBS; i++) {
           // Chosen by the number of the first piece, so a stone keeps its direction.
           const { way, axis, size: big } = kinds[(chunk.pieces[0] * CRUMBS_PER_CHUNK + i) % kinds.length];
           position.set(...chunk.position).addScaledVector(size.set(...way), spread);
           rotation.setFromAxisAngle(axis, chunk.age * 3 + i);
-          size.set(1, 0.7, 0.85).multiplyScalar(big * chunk.size);
+          size.set(1, 0.7, 0.85).multiplyScalar(small * big * chunk.size);
           mesh.setMatrixAt(count, matrix.compose(position, rotation, size));
           mesh.setColorAt(count++, colour.copy(colours[spec.id]).multiplyScalar(0.7 + (i % 5) * 0.2));
         }

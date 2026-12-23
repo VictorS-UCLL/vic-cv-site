@@ -6,7 +6,7 @@ import { orbitPosition } from './state';
 import { distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
-const planets = system.filter((spec) => spec.orbit !== null);
+const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
 const planet = planets[0];
 
 const offOrbit = (world: World, spec = planet) =>
@@ -18,10 +18,11 @@ function run(world: World, seconds: number, each = () => {}) {
     each();
   }
 }
-/** Fails when two bodies are in the same place. */
+/** Fails when two bodies are in the same place. Moons are too small to matter. */
 function expectNoOverlap(world: World) {
-  for (const a of system) {
-    for (const b of system) {
+  const big = system.filter((spec) => !spec.moonOf);
+  for (const a of big) {
+    for (const b of big) {
       if (a.id >= b.id) continue;
       const gap = distance(world.actual.bodies[a.id].position, world.actual.bodies[b.id].position);
       expect(gap).toBeGreaterThan(a.radius + b.radius);

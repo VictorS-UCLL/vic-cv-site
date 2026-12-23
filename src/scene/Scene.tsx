@@ -56,8 +56,12 @@ export default function Scene() {
   /** True when a name was held down by a finger. That can still end in a click. */
   const wasHeld = useRef(false);
 
-  /** A click on a planet or its name takes you to its project. */
-  function pick({ id }: BodySpec) {
+  // The body to see up close, or null to see everything. With reduced motion the camera never flies.
+  const lookAt = exploring || calm ? null : project;
+
+  /** A click on a body or its name takes you to its project. A moon belongs to that of its planet. */
+  function pick(spec: BodySpec) {
+    const id = spec.moonOf ?? spec.id;
     if (!exploring) return goToProject(id);
     setExploring(false);
     requestAnimationFrame(() => goToProject(id)); // once the CV is back
@@ -111,7 +115,7 @@ export default function Scene() {
           aria-hidden
         >
           <Simulation world={world} onChange={setStatuses} />
-          <CameraRig world={world} frame={frame} region={region} lookAt={exploring ? null : project} viewer={viewer} />
+          <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
           <Lights world={world} />
           <Sky world={world} sky={textures.sky} />
           <Corona world={world} calm={calm} />
@@ -129,13 +133,16 @@ export default function Scene() {
           {system.map((spec) => (
             <Air key={spec.id} world={world} spec={spec} />
           ))}
-          {system.map((spec) => (
-            <Nozzle key={spec.id} world={world} spec={spec} />
-          ))}
+          {/* From far away you wouldn't see the tiny nozzles over the moons, so they aren't there. */}
+          {system
+            .filter(({ moonOf }) => !moonOf || moonOf === lookAt)
+            .map((spec) => (
+              <Nozzle key={spec.id} world={world} spec={spec} />
+            ))}
           <Crumbs world={world} />
           <BlackHole world={world} sky={textures.sky} />
           <Meteors world={world} rock={textures.moon} />
-          <Labels world={world} buttons={names} region={region} />
+          <Labels world={world} buttons={names} region={region} lookAt={lookAt} />
         </Canvas>
       </div>
 
@@ -145,9 +152,9 @@ export default function Scene() {
           <button
             key={spec.id}
             ref={(button) => void (names.current[spec.id] = button)}
-            className="name"
+            className={spec.moonOf ? 'name moon' : 'name'}
             type="button"
-            aria-label={`${spec.name}, now ${statuses[spec.id]}. Go to this project`}
+            aria-label={`${spec.name}${spec.moonOf ? ', a skill' : ''}, now ${statuses[spec.id]}. Go to ${spec.moonOf ? 'its' : 'this'} project`}
             onPointerDown={(event) => {
               wasHeld.current = false;
               if (event.pointerType !== 'touch') return;

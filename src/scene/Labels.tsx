@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, type RefObject } from 'react';
 import { Vector3 } from 'three';
-import { system } from '../data/system';
+import { moonDistance, system } from '../data/system';
 import { isLost } from '../loop/blackHole';
 import { hasPieces } from '../loop/state';
 import type { World } from '../loop/world';
@@ -16,6 +16,11 @@ const LINE_HEIGHT = 20;
 const LABEL_HEIGHT = 36;
 /** How fast a name slides aside. */
 const SLIDE_SPEED = 9;
+/** How fast the name of a planet makes room for the moons under it. */
+const DROP_SPEED = 2.4;
+/** A moon has to look at least this big before it gets a name, and this is the gap between them. */
+const MOON_PIXELS = 9;
+const MOON_GAP = 7;
 
 const spot = new Vector3();
 const seen = new Vector3();
@@ -27,16 +32,23 @@ interface Props {
   buttons: RefObject<Record<string, HTMLButtonElement | null>>;
   /** The part of the picture that the names have to stay in. */
   region: RefObject<Region>;
+  /** The planet that you see up close. Only its moons have names. */
+  lookAt: string | null;
 }
 
 /**
  * Keeps the name of each body under it, and moves or hides it while there is no room for it. The names are
  * real buttons in the page, so the keyboard and screen readers can use them. This only moves
  * them, without going through React.
+ *
+ * The name of a moon circles along with it, always on the outside: under the moon at the bottom of
+ * its orbit, next to it at the sides and above it at the top. So it never covers the planet.
  */
-export function Labels({ world, buttons, region }: Props) {
+export function Labels({ world, buttons, region, lookAt }: Props) {
   /** How far each name that is shown has moved aside. */
   const asides = useRef(new Map<string, number>());
+  /** How far under the middle of its planet each name is. */
+  const drops = useRef(new Map<string, number>());
 
   useFrame(({ camera, size }, elapsed) => {
     const { left, top, width, height } = region.current;
@@ -49,7 +61,9 @@ export function Labels({ world, buttons, region }: Props) {
     const discs: Disc[] = [];
     const names: (Name & { away: number })[] = [];
     const places = new Map<string, { x: number; y: number }>();
-    for (const { id, radius } of system) {
+    const middles = new Map<string, { x: number; y: number }>();
+    for (const spec of system) {
+      const { id, radius, moonOf } = spec;
       const button = buttons.current[id];
       const body = world.actual.bodies[id];
       if (!button) continue;
@@ -59,15 +73,39 @@ export function Labels({ world, buttons, region }: Props) {
       const depth = -seen.copy(spot).applyMatrix4(camera.matrixWorldInverse).z;
       const middle = onScreen();
       const pixels = height / 2 / (depth * screenHalf); // how large 1 unit looks at that distance
-      if (middle.isInFront && hasPieces(body)) discs.push({ id, x: middle.x, y: middle.y, radius: radius * pixels });
+      middles.set(id, middle);
+      const isTiny = moonOf !== undefined && (moonOf !== lookAt || radius * pixels < MOON_PIXELS);
+      button.toggleAttribute('data-tiny', isTiny);
+      if (middle.isInFront && hasPieces(body) && !isTiny) discs.push({ id, x: middle.x, y: middle.y, radius: radius * pixels });
 
-      spot.set(...body.position).addScaledVector(screenDown, radius * 1.12);
-      const under = onScreen();
+      let under = middle;
+      if (moonOf) {
+        const planet = middles.get(moonOf)!; // planets come before their moons
+        const far = Math.hypot(middle.x - planet.x, middle.y - planet.y) || 1;
+        const right = (middle.x - planet.x) / far;
+        const down = (middle.y - planet.y) / far;
+        const gap = radius * pixels + MOON_GAP;
+        // The text touches the point just outside the moon: with its middle at the top, the bottom
+        // and the sides of the orbit, and with its corner in between.
+        const x = middle.x + right * gap + (clamp(right * 1.8, -1, 1) * (button.offsetWidth - 18)) / 2;
+        const y = middle.y + down * gap + (clamp(down * 1.8, -1, 1) * LINE_HEIGHT) / 2;
+        under = { ...middle, x, y: y - LINE_HEIGHT / 2 - 5 };
+      } else {
+        // Below its moons, and up close also below their names. From far away the star is an
+        // exception: there, its name would be in the way of the nearest planet.
+        const isFarStar = !spec.orbit && lookAt !== id;
+        const goal = isFarStar ? radius * 1.12 : moonDistance(spec) * (lookAt === id ? 1.2 : 1);
+        const before = drops.current.get(id) ?? goal;
+        const drop = before + (goal - before) * Math.min(elapsed * DROP_SPEED, 1);
+        drops.current.set(id, drop);
+        spot.set(...body.position).addScaledVector(screenDown, drop);
+        under = onScreen();
+      }
       const y = clamp(under.y, top, top + height - LABEL_HEIGHT);
-      const lost = isLost(world, id);
+      const lost = isLost(world, spec);
       button.toggleAttribute('data-lost', lost);
       places.set(id, { x: under.x, y });
-      if (lost || !under.isInFront || Math.abs(y - under.y) > LINE_HEIGHT) continue;
+      if (lost || isTiny || !under.isInFront || Math.abs(y - under.y) > LINE_HEIGHT) continue;
       const hasStatus = world.statuses[id] !== 'Healthy';
       // The button is a bit larger than its text, see .name in page.css.
       names.push({ id, x: under.x, y: y + 5, width: button.offsetWidth - 18, height: hasStatus ? LABEL_HEIGHT : LINE_HEIGHT, away });

@@ -23,6 +23,11 @@ const BURST_AFTER = 1.4; // how far out the other side it is when the planet let
 const GONE_AFTER = 4; // and how far when it has shrunk away
 const BLAST_SPEED = 8;
 const PUSH_SPEED = 0.9; // what the momentum of the meteor adds to every chunk
+/** Everything smaller than this gets a smaller impact. That is only the moons. */
+const FULL_SIZE_FROM = 0.5;
+
+/** How big an impact on this body is: 1 for a planet, less for a moon. */
+export const impactScale = (spec: BodySpec) => Math.min(spec.radius / FULL_SIZE_FROM, 1);
 
 /**
  * `spot` is the point on the surface that was clicked, measured from the centre of the body.
@@ -38,6 +43,7 @@ export function launchMeteor(world: World, bodyId: string, spot: Vec3, heading: 
     travelled: -FLIGHT_DISTANCE,
     // Where a straight line leaves a sphere again. Short for a hit near the edge.
     exit: Math.max(-2 * dot(spot, direction), 0),
+    scale: impactScale(findSpec(world, bodyId)),
   });
 }
 
@@ -46,9 +52,10 @@ export function meteorPosition(world: World, meteor: Meteor): Vec3 {
   return add(world.actual.bodies[meteor.bodyId].position, pointOnPath(meteor, meteor.travelled));
 }
 
-/** 1 until it has come out the other side, then down to 0. */
-export function meteorSize(meteor: Meteor): number {
-  return Math.min(1, (meteor.exit + GONE_AFTER - meteor.travelled) / (GONE_AFTER - BURST_AFTER));
+/** Full size until it has come out the other side, then down to 0. */
+export function meteorSize({ exit, travelled, scale }: Meteor): number {
+  const beyond = (travelled - exit) / scale;
+  return scale * Math.min(1, (GONE_AFTER - beyond) / (GONE_AFTER - BURST_AFTER));
 }
 
 export function moveMeteors(world: World, dt: number): void {
@@ -63,9 +70,9 @@ export function moveMeteors(world: World, dt: number): void {
       if (isThere) startSupernova(world);
       continue;
     }
-    if (before < 0 && isThere) shake(world, 0.1);
+    if (before < 0 && isThere) shake(world, 0.1 * meteor.scale);
     pierce(world, spec, meteor);
-    const burstAt = meteor.exit + BURST_AFTER;
+    const burstAt = meteor.exit + BURST_AFTER * meteor.scale;
     if (before < burstAt && meteor.travelled >= burstAt) burst(world, spec, meteor);
   }
 
@@ -82,7 +89,7 @@ function pierce(world: World, spec: BodySpec, meteor: Meteor): void {
   const inTheWay = piecesInPlace(body).filter((piece) => {
     const { centre } = shapes[piece];
     const depth = dot(subtract(centre, meteor.spot), meteor.heading);
-    return depth < meteor.travelled && distance(centre, pointOnPath(meteor, depth)) < TUNNEL_RADIUS;
+    return depth < meteor.travelled && distance(centre, pointOnPath(meteor, depth)) < TUNNEL_RADIUS * meteor.scale;
   });
 
   breakOff(body, shapes, inTheWay, {
@@ -91,10 +98,11 @@ function pierce(world: World, spec: BodySpec, meteor: Meteor): void {
       const depth = dot(subtract(centre, meteor.spot), meteor.heading);
       const outwards = unit(subtract(centre, pointOnPath(meteor, depth)));
       const aside = add(scale(outwards, Math.random()), scale(randomDirection(), 0.5));
+      const power = Math.sqrt(meteor.scale);
       // At the entrance it splashes back out, faster than anything else. Further in, it is
       // carried along with the meteor and out the exit.
-      if (depth < 0.3) return add(scale(meteor.heading, -5 - Math.random() * 6), scale(aside, 6));
-      return add(scale(meteor.heading, PIERCE_SPEED * (0.7 + Math.random() * 0.5)), scale(aside, 1.8));
+      if (depth < 0.3) return scale(add(scale(meteor.heading, -5 - Math.random() * 6), scale(aside, 6)), power);
+      return scale(add(scale(meteor.heading, PIERCE_SPEED * (0.7 + Math.random() * 0.5)), scale(aside, 1.8)), power);
     },
   });
 }
@@ -112,6 +120,7 @@ function burst(world: World, spec: BodySpec, meteor: Meteor): void {
   };
   // Rule 4. The spin of a solid ball that gets a push at `spot`: 5/2 × (spot × push) / radius².
   const spin = scale(cross(meteor.spot, meteor.heading), (2.5 * PUSH_SPEED) / spec.radius ** 2);
+  const power = Math.sqrt(meteor.scale); // the pieces of a moon don't fly as far
   // The planet was moving along its orbit, and its chunks keep that speed.
   const orbiting = scale(subtract(orbitPosition(spec, actual.time + 0.1), orbitPosition(spec, actual.time)), 10);
   const drift = add(scale(meteor.heading, PUSH_SPEED), orbiting); // rule 3
@@ -123,11 +132,25 @@ function burst(world: World, spec: BodySpec, meteor: Meteor): void {
       const away = subtract(centre, nearestInTunnel(centre));
       const direction = unit(add(away, scale(randomDirection(), 0.2 * spec.radius)));
       const force = 1 - 0.7 * (distance(centre, meteor.spot) / (2 * spec.radius)); // rule 1
-      const speed = (BLAST_SPEED * force) / Math.cbrt(pieces); // rule 2
+      const speed = (BLAST_SPEED * power * force) / Math.cbrt(pieces); // rule 2
       return add(add(scale(direction, speed), drift), cross(spin, centre));
     },
   });
-  shake(world, 0.2);
+  shake(world, 0.2 * meteor.scale);
+}
+
+/**
+ * A moon can't do without its planet: when that is gone, the moon breaks up too. This looks at what
+ * is there and not at what happened, so it covers every way to lose a planet: a meteor, a
+ * collision, a hard throw and the black hole.
+ */
+export function loseMoons(world: World): void {
+  const { bodies } = world.actual;
+  for (const spec of world.desired) {
+    if (!spec.moonOf || !hasPieces(bodies[spec.id]) || hasPieces(bodies[spec.moonOf])) continue;
+    const away = unit(subtract(bodies[spec.id].position, bodies[spec.moonOf].position));
+    crush(world, spec, scale(away, -1), scale(away, BLAST_SPEED * 0.3)); // hit by the blast
+  }
 }
 
 /** A planet that was thrown hits another body. Planets break. The star is far too heavy for that. */

@@ -7,7 +7,7 @@
 // needs no special code.
 
 import type { BodySpec } from '../data/system';
-import { COOLING_SECONDS, hasPieces, orbitPosition, type ActualState } from './state';
+import { COOLING_SECONDS, hasPieces, homeOf, type ActualState } from './state';
 import { distance, type Vec3 } from './vec';
 
 /** The loop runs on this fixed tick, whatever the frame rate of the screen is. */
@@ -71,7 +71,7 @@ export function reconcile(
       if (placedAt === null) missing.push(piece);
     });
 
-    const home = orbitPosition(spec, actual.time);
+    const home = homeOf(spec, actual);
     const gap = distance(home, body.position);
     // A body without pieces is nowhere, so it can't be in the wrong place either.
     const drift = hasPieces(body) && gap > CLOSE_ENOUGH ? gap : 0;

@@ -1,6 +1,8 @@
 // DESIRED STATE. This file plays the role Git plays for Argo CD: it says what should exist.
 // Nothing in the running scene may change it. To add a body, add an entry.
 
+import { skillGroups } from './skills';
+
 /** What a body looks like from the outside. See src/scene/surface.ts. */
 export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon' | 'mercury' | 'venus';
 
@@ -21,9 +23,11 @@ export interface BodySpec {
   colour: string;
   /** null means the body sits at the centre: it is the star. */
   orbit: { radius: number; periodSeconds: number; startAngle: number } | null;
+  /** Only a moon has this: the body it circles. A planet circles the star. */
+  moonOf?: string;
 }
 
-export const system: BodySpec[] = [
+const starAndPlanets: BodySpec[] = [
   {
     id: 'viclab',
     name: 'vicLab',
@@ -91,3 +95,32 @@ export const system: BodySpec[] = [
     orbit: { radius: 2.55, periodSeconds: 60, startAngle: 2.6 },
   },
 ];
+
+/** How far from a body its moons are. */
+export const moonDistance = (planet: BodySpec) => 0.25 + 1.3 * planet.radius;
+
+/**
+ * The skills I used in a project are the moons of its planet. They follow each other around in one
+ * ring, evenly spread, so they never meet and there is room for their names.
+ */
+function moonsOf(planet: BodySpec): BodySpec[] {
+  const skills = skillGroups.flatMap((group) => group.skills).filter(({ usedIn }) => usedIn.includes(planet.id));
+  return skills.map(({ name }, i) => ({
+    id: `${planet.id}/${name}`,
+    name,
+    moonOf: planet.id,
+    wave: planet.wave + 1,
+    radius: 0.08 + 0.07 * planet.radius,
+    layers: 7,
+    wedges: 8,
+    surface: 'moon',
+    colour: planet.colour,
+    orbit: {
+      radius: moonDistance(planet),
+      periodSeconds: 40 + 20 * planet.radius,
+      startAngle: (i / skills.length) * 2 * Math.PI,
+    },
+  }));
+}
+
+export const system: BodySpec[] = [...starAndPlanets, ...starAndPlanets.flatMap(moonsOf)];

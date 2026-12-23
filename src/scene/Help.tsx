@@ -59,5 +59,5 @@ export function Mood({ statuses }: { statuses: Statuses }) {
   const star = system.find((spec) => spec.orbit === null)!;
   if (isBroken(star)) return <p className="mood">You broke everything. Give it a moment.</p>;
   if (system.some(isBroken)) return <p className="mood">Ouch. Watch it fix itself.</p>;
-  return <p className="mood">Go ahead, it all rebuilds itself.</p>;
+  return <p className="mood">Go ahead, it all rebuilds itself. Even the moons.</p>;
 }

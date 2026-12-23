@@ -51,8 +51,7 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
     camera.aspect = wideness;
     camera.setViewOffset(now.width, now.height, -now.left, -now.top, size.width, size.height);
 
-    // With reduced motion the camera never flies. It keeps showing everything.
-    const spec = calm ? undefined : system.find(({ id }) => id === lookAt);
+    const spec = system.find(({ id }) => id === lookAt);
     const view = spec ? closeUp(spec, world.actual.bodies[spec.id].position, wideness) : overview(wideness);
     goal.from.set(...view.from);
     goal.at.set(...view.at);

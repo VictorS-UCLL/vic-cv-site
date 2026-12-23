@@ -1,6 +1,6 @@
 // Where the camera stands and what it looks at. Kept apart from the drawing code so it can be tested.
 
-import type { BodySpec } from '../data/system';
+import { moonDistance, type BodySpec } from '../data/system';
 import { add, scale, subtract, unit, type Vec3 } from '../loop/vec';
 
 export interface View {
@@ -31,6 +31,7 @@ export function closeUp(spec: BodySpec, position: Vec3, wideness: number): View 
   // star is never between you and the planet.
   const outwards: Vec3 = spec.orbit ? scale(unit(position), 0.55) : [0, 0, 0];
   const side = unit(add(CLOSE_UP_FROM, outwards));
-  const away = 5.6 * spec.radius * Math.max(1, 1.15 / wideness);
+  // Far enough to see all of its moons, with their names around them.
+  const away = 4.2 * moonDistance(spec) * Math.max(1, 1.15 / wideness);
   return { from: add(position, scale(side, away)), at: position };
 }

@@ -117,7 +117,8 @@ export function Sky({ world, sky }: { world: World; sky: Texture }) {
       </mesh>
       {system.map(
         (spec) =>
-          spec.orbit && (
+          spec.orbit &&
+          !spec.moonOf && (
             <Orbit key={spec.id} world={world} spec={spec} radius={spec.orbit.radius} circle={circle} />
           ),
       )}

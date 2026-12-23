@@ -30,12 +30,13 @@ export function advanceCollapse(world: World, dt: number): void {
 }
 
 /**
- * True once the outage has destroyed a body, until the loop starts to rebuild it. The page hides
- * its name for that long. A planet that was hit on its own keeps its name: the star is still there.
+ * True for a body that is gone together with the one it circles, until the loop starts to rebuild
+ * it. The page hides its name for that long. A body that was hit on its own keeps its name.
  */
-export function isLost(world: World, id: string): boolean {
-  const starIsDown = world.desired.some((spec) => spec.orbit === null && world.statuses[spec.id] !== 'Healthy');
-  return starIsDown && world.statuses[id] === 'OutOfSync' && !hasPieces(world.actual.bodies[id]);
+export function isLost(world: World, { id, moonOf }: BodySpec): boolean {
+  const middle = world.desired.find((spec) => (moonOf ? spec.id === moonOf : spec.orbit === null));
+  const middleIsDown = middle !== undefined && world.statuses[middle.id] !== 'Healthy';
+  return middleIsDown && world.statuses[id] === 'OutOfSync' && !hasPieces(world.actual.bodies[id]);
 }
 
 function explode(world: World): void {

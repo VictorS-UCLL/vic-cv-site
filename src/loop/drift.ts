@@ -8,7 +8,7 @@
 import type { BodySpec } from '../data/system';
 import { fallInwards } from './blackHole';
 import { collide } from './impact';
-import { hasPieces, orbitPosition, type BodyState, type Throw } from './state';
+import { hasPieces, homeOf, orbitPosition, type BodyState, type Throw } from './state';
 import { add, distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import type { World } from './world';
 
@@ -28,13 +28,15 @@ export function moveBodies(world: World, dt: number): void {
 
   for (const spec of desired) {
     const body = actual.bodies[spec.id];
-    const orbit = orbitPosition(spec, actual.time);
+    const orbit = homeOf(spec, actual);
 
     if (!hasPieces(body)) {
       // Completely gone, so there is nothing to move. It will be printed where it belongs.
       body.position = orbit;
       body.held = false;
       body.thrown = null;
+    } else if (spec.moonOf) {
+      body.position = orbit; // it goes where its planet goes, also into a black hole
     } else if (pull > 0) {
       body.thrown = null;
       body.position = fallInwards(body.position, pull, dt);
@@ -71,7 +73,8 @@ function fly(world: World, spec: BodySpec, body: BodyState, thrown: Throw, dt: n
 
   const inTheWay = world.desired.find((other) => {
     const there = world.actual.bodies[other.id];
-    return other.id !== spec.id && hasPieces(there) && distance(next, there.position) < spec.radius + other.radius;
+    const isBig = other.id !== spec.id && !other.moonOf;
+    return isBig && hasPieces(there) && distance(next, there.position) < spec.radius + other.radius;
   });
   if (inTheWay) return collide(world, spec, inTheWay, thrown.velocity);
 
@@ -106,7 +109,7 @@ function stepBack([x, , z]: Vec3, to: Vec3, dt: number): Vec3 {
 export function holdBody(world: World, bodyId: string, to: Vec3): void {
   const spec = world.desired.find((candidate) => candidate.id === bodyId);
   const body = world.actual.bodies[bodyId];
-  if (!spec?.orbit || !hasPieces(body) || world.actual.blackHole) return;
+  if (!spec?.orbit || spec.moonOf || !hasPieces(body) || world.actual.blackHole) return;
 
   body.held = true;
   body.thrown = null; // caught
@@ -121,7 +124,7 @@ export function releaseBody(world: World, bodyId: string): void {
 export function throwBody(world: World, bodyId: string, velocity: Vec3, outOfSight: number | null): void {
   const spec = world.desired.find((candidate) => candidate.id === bodyId);
   const body = world.actual.bodies[bodyId];
-  if (!spec?.orbit || !hasPieces(body) || body.thrown || world.actual.blackHole) return;
+  if (!spec?.orbit || spec.moonOf || !hasPieces(body) || body.thrown || world.actual.blackHole) return;
   body.held = false;
   body.thrown = { velocity: [velocity[0], 0, velocity[2]], outOfSight };
 }
@@ -133,8 +136,8 @@ function keepNear([x, , z]: Vec3): Vec3 {
 }
 
 /**
- * Two bodies are never in the same place. A planet that would overlap another one is pushed out
- * of it, a bit off-centre, so that it slides around instead of getting stuck.
+ * Two planets are never in the same place. One that would overlap another is pushed out of it, a
+ * bit off-centre, so that it slides around instead of getting stuck. Moons are too small to matter.
  */
 function pushClear(world: World, spec: BodySpec, position: Vec3): Vec3 {
   let clear = position;
@@ -142,6 +145,7 @@ function pushClear(world: World, spec: BodySpec, position: Vec3): Vec3 {
   for (let round = 0; round < 8; round++) {
     const before = clear;
     for (const other of world.desired) {
+      if (other.moonOf) continue;
       const body = world.actual.bodies[other.id];
       const apart = spec.radius + other.radius + 0.02;
       if (other.id === spec.id || !hasPieces(body) || distance(clear, body.position) >= apart) continue;

@@ -5,7 +5,7 @@ import { cross, distance, dot, scale, subtract, unit, add, type Vec3 } from '../
 import { closeUp, FIELD_OF_VIEW, overview, type View } from './view';
 
 const star = system.find((spec) => spec.orbit === null)!;
-const planets = system.filter((spec) => spec.orbit !== null);
+const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
 const halfHeight = Math.tan((FIELD_OF_VIEW / 2) * (Math.PI / 180));
 
 /** How far a ball reaches towards the edge of the picture. Above 1 it is cut off. */
@@ -39,6 +39,12 @@ describe.each([0.6, 0.9, 1.2, 1.5, 2.2])('in a scene that is %s times as wide as
       for (const position of allRound(spec)) {
         const view = closeUp(spec, position, wideness);
         expect(reach(view, wideness, position, spec.radius)).toBeLessThan(0.8);
+        // And its moons, with some room around them for their names.
+        for (const moon of system.filter((other) => other.moonOf === spec.id)) {
+          for (const onRing of allRound(moon).filter((_, i) => i % 10 === 0)) {
+            expect(reach(view, wideness, add(position, onRing), moon.radius)).toBeLessThan(0.9);
+          }
+        }
         // The point on the line from the camera to the planet that is closest to the star.
         const direction = unit(subtract(position, view.from));
         const along = Math.min(Math.max(dot(scale(view.from, -1), direction), 0), distance(view.from, position));

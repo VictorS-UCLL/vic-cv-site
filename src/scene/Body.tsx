@@ -56,7 +56,8 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
   // One mesh per ring, because the pieces of a ring share a shape.
   const meshes = useRef<InstancedMesh[]>([]);
   const [calm] = useState(wantsLessMotion);
-  const days = useRef(0);
+  // Every moon starts at another hour of its day, so you see another side of each.
+  const days = useRef(spec.moonOf ? spec.orbit!.startAngle / (2 * Math.PI) : 0);
   /** While the mouse is down: where it went down, and from there to the middle of the body. */
   const grip = useRef<{ x: number; y: number; toCentre: Vec3; hand: Hand }>(null);
   /** True when a finger was held down. The browser may still call that a click afterwards. */
@@ -129,7 +130,7 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
         shoot(event);
       });
     }
-    if (!canDrag || !spec.orbit) return;
+    if (!canDrag || !spec.orbit || spec.moonOf) return;
     // From now on this body gets all the mouse moves, even when the mouse is faster than it.
     (event.target as Element).setPointerCapture(event.pointerId);
     const from = world.actual.bodies[spec.id].position;
@@ -168,10 +169,11 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
     <>
       <group ref={group}>
         <mesh ref={whole} material={surface.material} castShadow receiveShadow>
-          <sphereGeometry args={[spec.radius, 128, 96]} />
+          <sphereGeometry args={spec.moonOf ? [spec.radius, 48, 32] : [spec.radius, 128, 96]} />
         </mesh>
         {/* An invisible ball catches the clicks. It is exactly as big as the body, so the meteor
-            goes in where you clicked, and it still works when half of the body is gone. */}
+            goes in where you clicked, and it still works when half of the body is gone. Around a
+            moon it is bigger, or you would hardly hit one. */}
         <mesh
           visible={false}
           onClick={clicked}
@@ -182,7 +184,7 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
           onPointerOver={() => (document.body.style.cursor = 'pointer')}
           onPointerOut={() => (document.body.style.cursor = '')}
         >
-          <sphereGeometry args={[spec.radius, 48, 32]} />
+          <sphereGeometry args={[spec.radius * (spec.moonOf ? 1.6 : 1), 48, 32]} />
         </mesh>
       </group>
       {/* Outside the group: once a piece breaks off, it no longer travels with the planet.

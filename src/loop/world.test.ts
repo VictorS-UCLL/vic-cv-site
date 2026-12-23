@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import { system, type BodySpec } from '../data/system';
+import { skillGroups } from '../data/skills';
 import { isLost } from './blackHole';
 import { fracture } from './debris';
+import { holdBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
 import { pieceShapes } from './pieces';
 import { distance, length, scale, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
 const star = system.find((spec) => spec.orbit === null)!;
-const planets = system.filter((spec) => spec.orbit !== null);
+const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
 const planet = planets[0];
+const moons = system.filter((spec) => spec.moonOf === planet.id);
 
 const missing = (world: World, id = planet.id) =>
   world.actual.bodies[id].placedAt.filter((placedAt) => placedAt === null).length;
@@ -197,11 +200,11 @@ describe('when the star goes down', () => {
 
   test('a body is lost from its destruction until its own rebuild starts', () => {
     const world = createWorld(system);
-    const lost = () => system.filter((spec) => isLost(world, spec.id)).map((spec) => spec.id);
+    const lost = () => [star, ...planets].filter((spec) => isLost(world, spec)).map((spec) => spec.id);
     expect(lost()).toEqual([]);
     destroy(world, star.id);
     runUntil(world, () => world.actual.blackHole!.closing); // it has swallowed everything
-    expect(lost()).toEqual(system.map((spec) => spec.id));
+    expect(lost()).toEqual([star, ...planets].map((spec) => spec.id));
 
     runUntil(world, () => world.statuses[star.id] === 'Progressing');
     expect(lost()).toEqual(planets.map((spec) => spec.id)); // the star is first, the planets still wait
@@ -214,7 +217,7 @@ describe('when the star goes down', () => {
     const world = createWorld(system);
     destroy(world);
     runUntil(world, () => {
-      expect(isLost(world, planet.id)).toBe(false);
+      expect(isLost(world, planet)).toBe(false);
       return missing(world) === 0;
     });
   });
@@ -241,11 +244,85 @@ describe('when the star goes down', () => {
   });
 });
 
+describe('moons', () => {
+  const [moon, ...others] = moons;
+
+  test('there is one for every skill that was used in a project', () => {
+    expect(moons.map((spec) => spec.name)).toContain('Kubernetes');
+    expect(new Set(system.map((spec) => spec.id)).size).toBe(system.length); // no two are the same
+    for (const { usedIn } of skillGroups.flatMap((group) => group.skills)) {
+      for (const id of usedIn) expect(system.some((spec) => spec.id === id)).toBe(true); // no typos
+    }
+  });
+
+  test('a hit on a moon destroys only that moon, and it is rebuilt', () => {
+    const world = createWorld(system);
+    destroy(world, moon.id);
+    while (missing(world, moon.id) > 0) {
+      for (const spec of system) if (spec !== moon) expect(missing(world, spec.id)).toBe(0);
+      expect(isLost(world, moon)).toBe(false); // so its name stays
+      step(world, 1 / 60);
+    }
+    run(world, 1);
+    expect(world.statuses[moon.id]).toBe('Healthy');
+  });
+
+  test('a planet takes its own moons with it, and gets them back after it is rebuilt', () => {
+    const world = createWorld(system);
+    destroy(world);
+    step(world, 1 / 60);
+    for (const spec of system) {
+      const isGone = spec === planet || spec.moonOf === planet.id;
+      expect(missing(world, spec.id)).toBe(isGone ? world.shapes[spec.id].length : 0);
+    }
+    run(world, 0.1); // the loop has seen it
+    for (const spec of moons) expect(isLost(world, spec)).toBe(true);
+
+    runUntil(world, () => missing(world) === 0);
+    for (const spec of moons) expect(missing(world, spec.id)).toBe(world.shapes[spec.id].length);
+    const seconds = runUntil(world, () => allMissing(world) === 0);
+    expect(seconds).toBeLessThan(5);
+  });
+
+  test('moons are lost with a planet that is thrown out of sight', () => {
+    const world = createWorld(system);
+    throwBody(world, planet.id, [0, 0, 20], 1);
+    runUntil(world, () => missing(world) > 0);
+    step(world, 1 / 60);
+    for (const spec of moons) expect(missing(world, spec.id)).toBe(world.shapes[spec.id].length);
+  });
+
+  test('a moon goes where its planet goes', () => {
+    const world = createWorld(system);
+    holdBody(world, planet.id, [10, 0, 10]);
+    run(world, 1);
+    const { bodies } = world.actual;
+    for (const spec of moons) {
+      expect(distance(bodies[spec.id].position, bodies[planet.id].position)).toBeCloseTo(spec.orbit!.radius);
+      expect(world.statuses[spec.id]).toBe('Healthy'); // only the planet is in the wrong place
+    }
+  });
+
+  test('nothing ever flies through a planet', () => {
+    // How close to the star, and how far from it, the moons of a planet can get.
+    const reach = (spec: BodySpec) => Math.max(...system.filter((m) => m.moonOf === spec.id).map((m) => m.orbit!.radius + m.radius));
+    for (const spec of [star, ...planets]) {
+      for (const other of planets) {
+        if (other === spec) continue;
+        const apart = Math.abs((spec.orbit?.radius ?? 0) - other.orbit!.radius);
+        expect(apart - other.radius).toBeGreaterThan(reach(spec));
+      }
+    }
+    expect(others.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the statuses', () => {
   test('are only replaced when one changes, so the page is not redrawn for nothing', () => {
     const world = createWorld(system);
     destroy(world);
-    run(world, 16);
+    runUntil(world, () => world.statuses[planet.id] !== 'Healthy');
+    runUntil(world, () => system.every((spec) => world.statuses[spec.id] === 'Healthy'));
     const before = world.statuses;
     run(world, 3);
     expect(world.statuses).toBe(before);

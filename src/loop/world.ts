@@ -8,7 +8,7 @@ import type { BodySpec } from '../data/system';
 import { advanceCollapse } from './blackHole';
 import { moveDebris } from './debris';
 import { moveBodies } from './drift';
-import { moveMeteors } from './impact';
+import { loseMoons, moveMeteors } from './impact';
 import { pieceShapes, type PieceShape } from './pieces';
 import { runPrinter } from './printer';
 import { reconcile, TICK_SECONDS, type Statuses } from './reconcile';
@@ -46,6 +46,7 @@ export function step(world: World, elapsed: number): void {
   moveBodies(world, dt);
   moveMeteors(world, dt);
   advanceCollapse(world, dt);
+  loseMoons(world);
   moveDebris(world.actual, dt);
   for (const spec of world.desired) {
     runPrinter(world.actual.bodies[spec.id], spec, world.shapes[spec.id], world.actual.time, dt);

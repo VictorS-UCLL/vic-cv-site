@@ -11,6 +11,7 @@ import { add, distance, scale, type Vec3 } from './vec';
 
 /** Time to print a whole body, not counting the moves between gaps. */
 const FULL_PRINT_SECONDS = 9;
+const MOON_PRINT_SECONDS = 2.4;
 /** Coming down before a print, and going up after it. */
 const LOWER_SECONDS = 0.45;
 /** Speed of the nozzle when it moves without printing. Faster than printing, as on a real one. */
@@ -32,7 +33,7 @@ export function runPrinter(body: BodyState, spec: BodySpec, shapes: PieceShape[]
   if (printer.lowered < 1) return;
 
   // Spend this frame's time piece by piece: first on getting there, then on printing.
-  const secondsPerPiece = FULL_PRINT_SECONDS / shapes.length;
+  const secondsPerPiece = (spec.moonOf ? MOON_PRINT_SECONDS : FULL_PRINT_SECONDS) / shapes.length;
   let seconds = dt;
   while (queue.length > 0) {
     const shape = shapes[queue[0]];

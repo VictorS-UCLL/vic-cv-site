@@ -3,7 +3,7 @@
 
 import type { BodySpec } from '../data/system';
 import { pieceCount } from './pieces';
-import type { Vec3 } from './vec';
+import { add, type Vec3 } from './vec';
 
 /** A freshly printed piece is hot for this long. */
 export const COOLING_SECONDS = 0.35;
@@ -68,6 +68,8 @@ export interface Meteor {
   travelled: number;
   /** The distance at which it comes out on the other side. */
   exit: number;
+  /** 1 for a planet. A moon gets a smaller one. */
+  scale: number;
 }
 
 export interface BlackHole {
@@ -92,10 +94,22 @@ export interface ActualState {
   shock: { at: number; strength: number };
 }
 
+/** The orbits of moons lean over by this angle, so you see all the way round them. */
+const MOON_TILT = 0.3;
+
+/** The place on its orbit, measured from the body in the middle of that orbit. */
 export function orbitPosition(spec: BodySpec, time: number): Vec3 {
   if (!spec.orbit) return [0, 0, 0];
   const angle = spec.orbit.startAngle + (time / spec.orbit.periodSeconds) * 2 * Math.PI;
-  return [Math.cos(angle) * spec.orbit.radius, 0, Math.sin(angle) * spec.orbit.radius];
+  const x = Math.cos(angle) * spec.orbit.radius;
+  const z = Math.sin(angle) * spec.orbit.radius;
+  return spec.moonOf ? [x, -z * Math.sin(MOON_TILT), z * Math.cos(MOON_TILT)] : [x, 0, z];
+}
+
+/** Where a body belongs right now. For a moon that is next to its planet, wherever the planet is. */
+export function homeOf(spec: BodySpec, { bodies, time }: Pick<ActualState, 'bodies' | 'time'>): Vec3 {
+  const onOrbit = orbitPosition(spec, time);
+  return spec.moonOf ? add(bodies[spec.moonOf].position, onOrbit) : onOrbit;
 }
 
 export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => placedAt !== null);
@@ -109,7 +123,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
   const bodies: Record<string, BodyState> = {};
   for (const spec of desired) {
     bodies[spec.id] = {
-      position: orbitPosition(spec, 0),
+      position: homeOf(spec, { bodies, time: 0 }), // a moon comes after its planet in the list
       held: false,
       thrown: null,
       sentTo: null,
