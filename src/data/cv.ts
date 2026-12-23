@@ -68,7 +68,7 @@ export const cv = {
           'The base, with Argo CD, Prometheus and Grafana. One command rebuilds it, in 2 min 35 s',
           'A GitHub Actions pipeline that tests every branch and opens the pull request for a new version, without access to the cluster',
           'Canary releases with Argo Rollouts. In a test, a version with 20% errors went back by itself after 97 seconds',
-          'No more dropped requests when the app restarts under load: 5 of 153 before, 0 of 328 after',
+          'No more dropped requests when the app restarts. In a load test: 5 of 153 before, 0 of 328 after',
           'Repository rules that are kept as code',
         ],
       ],
