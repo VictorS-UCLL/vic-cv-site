@@ -94,6 +94,8 @@ const PANELS: [position: [number, number, number], width: number, height: number
   [[8, 2, 1], 2, 9, 3.5], // a tall narrow one, for an edge of light on the dark side
   [[0, -8, 2], 12, 12, 0.35], // a little light bouncing back from below
   [[0, 3, -9], 14, 5, 0.6],
+  [[-6, -2, 7], 1.2, 7, 7], // two narrow ones, low in front: the bright lines along the brass
+  [[5, -3, 7], 0.7, 6, 9],
 ];
 
 /**

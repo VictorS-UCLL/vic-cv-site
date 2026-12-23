@@ -84,6 +84,9 @@ Every point remembers where on the planet it belongs, so a piece that flies off 
 map. Only the star is worked out by a formula, because there is no map of vicLab.
 `scripts/textures.mjs` made the files, and `src/textures/CREDITS.md` says where they come from.
 
+**The nozzle** is built from parts like a real one: turned on a lathe or cut out of a plate
+(`hotend.ts`), and put together in `Nozzle.tsx`. Its tip is always exactly where the printer is laying.
+
 **The black hole bends light.** For every pixel around it, `BlackHole.tsx` works out from which part
 of the sky its light really came, and shows that part.
 
@@ -111,3 +114,4 @@ for less motion, there is no demo, no camera flight, and the planets stand still
 - The supernova and black hole: the constants at the top of `blackHole.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
 - Where the camera stands: `src/scene/view.ts`
+- The parts of the nozzle: `src/scene/hotend.ts`

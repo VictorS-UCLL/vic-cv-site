@@ -15,7 +15,7 @@ import { NOISE } from './noise';
 import type { TextureName, Textures } from './textures';
 
 /** Reserved: this orange means "being printed right now" and nothing else. */
-const HOT = '#FF6A2B';
+export const HOT = '#FF6A2B';
 
 interface Look {
   maps?: [ground: TextureName, extra: TextureName];
