@@ -33,7 +33,7 @@ function explode(world: World): void {
   const { actual } = world;
   for (const spec of world.desired.filter((candidate) => candidate.orbit === null)) {
     const body = actual.bodies[spec.id];
-    breakOff(body, world.shapes[spec.id], piecesOf(world, spec), actual.time, null, (centre) =>
+    breakOff(body, world.shapes[spec.id], piecesOf(world, spec), null, (centre) =>
       scale(unit(centre), 8 + Math.random() * 12),
     );
   }
@@ -56,11 +56,7 @@ function growOrClose(world: World, hole: BlackHole, dt: number): void {
     return;
   }
   hole.radius -= 1.5 * dt;
-  if (hole.radius <= 0) {
-    actual.blackHole = null;
-    // The last damage was done now, so the loop takes its usual short wait before printing.
-    for (const body of bodies) body.damagedAt = actual.time;
-  }
+  if (hole.radius <= 0) actual.blackHole = null; // and now the loop can start to rebuild
 }
 
 /** Drags a planet inwards. The closer it gets, the faster it falls and circles. */
@@ -78,7 +74,7 @@ function tearApart(world: World, spec: BodySpec): void {
   const torn = piecesOf(world, spec).filter(
     (piece) => length(add(body.position, shapes[piece].centre)) < TEAR_DISTANCE,
   );
-  breakOff(body, shapes, torn, world.actual.time, null, (centre) => {
+  breakOff(body, shapes, torn, null, (centre) => {
     const [x, , z] = unit(add(body.position, centre));
     return [-z * 4, (Math.random() - 0.5) * 2, x * 4]; // sideways, so it joins the swirl
   });

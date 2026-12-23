@@ -49,13 +49,11 @@ export function breakOff(
   body: BodyState,
   shapes: PieceShape[],
   broken: number[],
-  time: number,
   impact: Vec3 | null,
   velocityOf: (centre: Vec3) => Vec3,
 ): void {
   if (broken.length === 0) return;
   for (const piece of broken) body.placedAt[piece] = null;
-  body.damagedAt = time;
 
   for (const pieces of fracture(shapes, broken, impact)) {
     const sum = pieces.reduce<Vec3>((total, piece) => add(total, shapes[piece].centre), [0, 0, 0]);

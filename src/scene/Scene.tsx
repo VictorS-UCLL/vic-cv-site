@@ -8,6 +8,7 @@ import { createWorld, launchMeteor, step, type World } from '../loop/world';
 import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { Meteors } from './Meteors';
+import { Nozzle } from './Nozzle';
 
 const CAMERA: Vec3 = [0, 6.2, 11];
 /** Below this width-to-height ratio the orbits no longer fit, so the camera steps back. */
@@ -38,6 +39,9 @@ export default function Scene() {
               spec={spec}
               onHit={(direction) => launchMeteor(world, spec.id, direction)}
             />
+          ))}
+          {system.map((spec) => (
+            <Nozzle key={spec.id} world={world} spec={spec} />
           ))}
           <BlackHole world={world} />
           <Meteors world={world} />

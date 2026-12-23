@@ -1,6 +1,5 @@
-// THE WORLD. Owns the actual state. Together with debris.ts and blackHole.ts, which it calls,
-// it is the only code that changes it: things move, things break, and the loop's requests are
-// carried out.
+// THE WORLD. Owns the actual state. Together with debris.ts, blackHole.ts and printer.ts, which
+// it calls, it is the only code that changes it: things move, break and get printed.
 //
 // The state is changed in place instead of copied. It is updated on every frame, and copying
 // thousands of pieces 60 times a second would only create garbage to clean up.
@@ -9,6 +8,7 @@ import type { BodySpec } from '../data/system';
 import { advanceCollapse, fallInwards, startSupernova } from './blackHole';
 import { breakOff, moveDebris } from './debris';
 import { pieceShapes, type PieceShape } from './pieces';
+import { runPrinter } from './printer';
 import { reconcile, TICK_SECONDS } from './reconcile';
 import { createActualState, hasPieces, orbitPosition, type ActualState, type Meteor } from './state';
 import { updateLog, type LogLine } from './syncLog';
@@ -52,6 +52,9 @@ export function step(world: World, elapsed: number): void {
   moveMeteors(world, dt);
   advanceCollapse(world, dt);
   moveDebris(world.actual, dt);
+  for (const spec of world.desired) {
+    runPrinter(world.actual.bodies[spec.id], spec, world.shapes[spec.id], world.actual.time, dt);
+  }
 
   // Frames come at any rate, the loop does not. Save up time and spend it in whole ticks.
   world.sinceLastTick += dt;
@@ -61,12 +64,11 @@ export function step(world: World, elapsed: number): void {
   }
 }
 
-/** One turn of the loop: compare, act, report. */
+/** One turn of the loop: compare, hand out the work, report. */
 function tick(world: World): void {
   const { actions, reports } = reconcile(world.desired, world.actual);
-  for (const action of actions) {
-    world.actual.bodies[action.bodyId].placedAt[action.piece] = world.actual.time;
-  }
+  for (const body of Object.values(world.actual.bodies)) body.printer.queue = [];
+  for (const action of actions) world.actual.bodies[action.bodyId].printer.queue.push(action.piece);
   world.log = updateLog(world.log, reports, world.actual.time);
 }
 
@@ -131,7 +133,7 @@ function smash(world: World, spec: BodySpec, direction: Vec3): void {
   );
   if (broken.length === 0) return;
 
-  breakOff(body, shapes, broken, actual.time, impact, (centre) => {
+  breakOff(body, shapes, broken, impact, (centre) => {
     const force = 1 - distance(centre, impact) / reach;
     // The push comes from just under the surface, so chunks burst out instead of being pressed in.
     const away = unit(add(centre, scale(impact, -0.35)));

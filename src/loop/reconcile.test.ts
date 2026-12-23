@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BodySpec } from '../data/system';
 import { reconcile } from './reconcile';
-import { createActualState } from './state';
+import { createActualState, type Chunk } from './state';
 
 // 10 layers of 8 wedges and 3 rings: 24 pieces per layer, 240 in total.
 const planet: BodySpec = {
@@ -16,12 +16,11 @@ const planet: BodySpec = {
 };
 const star: BodySpec = { ...planet, id: 'star', name: 'Star', wave: 0, orbit: null };
 
-/** A system with the given pieces missing, long enough after the damage for repairs to start. */
-function damaged(missing: { planet?: number[]; star?: number[] }, secondsAgo = 10) {
+/** A system with the given pieces missing, and no debris left in the air. */
+function damaged(missing: { planet?: number[]; star?: number[] }) {
   const actual = createActualState([star, planet]);
   actual.time = 100;
   for (const [id, pieces] of Object.entries(missing)) {
-    actual.bodies[id].damagedAt = actual.time - secondsAgo;
     for (const piece of pieces) actual.bodies[id].placedAt[piece] = null;
   }
   return actual;
@@ -48,10 +47,25 @@ describe('one body', () => {
     expect(run(damaged({ planet: [5] })).actions).toEqual([{ type: 'print', bodyId: 'planet', piece: 5 }]);
   });
 
-  test('waits a moment after damage before repairing', () => {
-    const result = run(damaged({ planet: [5, 6] }, 0.1));
-    expect(result.actions).toEqual([]);
-    expect(result.planet).toMatchObject({ status: 'OutOfSync', inPlace: 238 });
+  test('waits until the debris is gone before repairing', () => {
+    const actual = damaged({ planet: [5, 6] });
+    const chunk: Chunk = {
+      pieces: [5, 6],
+      centre: [0, 0, 0],
+      position: [0, 0, 0],
+      velocity: [0, 0, 0],
+      spinAxis: [0, 1, 0],
+      spinSpeed: 0,
+      angle: 0,
+      age: 0,
+      size: 1,
+    };
+    actual.bodies.planet.debris = [chunk];
+    expect(run(actual).actions).toEqual([]);
+    expect(run(actual).planet).toMatchObject({ status: 'OutOfSync', inPlace: 238 });
+
+    actual.bodies.planet.debris = [];
+    expect(run(actual).actions.map((action) => action.piece)).toEqual([5, 6]);
   });
 
   test('is Synced while the last pieces are hot, then Healthy', () => {

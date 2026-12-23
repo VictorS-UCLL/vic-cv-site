@@ -12,11 +12,12 @@ import { COOLING_SECONDS, type ActualState } from './state';
 /** The loop runs on this fixed tick, whatever the frame rate of the screen is. */
 export const TICK_SECONDS = 0.05;
 
-/** Wait after damage before repairing, so you can see what broke. Argo CD waits too. */
-const SELF_HEAL_DELAY_SECONDS = 0.6;
-
-/** Time to print a whole body. A smash breaks part of one, so most repairs are shorter. */
-const FULL_PRINT_SECONDS = 4.5;
+/**
+ * How many pieces to ask for at once. Only a few: whatever is not printed by the next tick is
+ * still missing then, so the loop asks for it again. It just has to be more than the printer
+ * can lay in one tick, or the printer would run out of work.
+ */
+const PIECES_AHEAD = 40;
 
 // Argo CD's words, in the order a repair goes through them:
 //   OutOfSync    pieces are missing and the repair has not started
@@ -68,13 +69,12 @@ export function reconcile(
     });
 
     const waitingFor = unhealthy.find((other) => other.wave < spec.wave) ?? null;
-    const justDamaged = actual.time - body.damagedAt < SELF_HEAL_DELAY_SECONDS;
-    // Nothing can be printed next to a black hole. The loop keeps looking until it is gone.
-    const canPrint = !waitingFor && !justDamaged && !actual.blackHole;
+    // Never print into flying debris or next to a black hole. The loop has no timer for this.
+    // It looks again on every tick, and starts as soon as the space is clear.
+    const canPrint = !waitingFor && body.debris.length === 0 && !actual.blackHole;
 
     if (canPrint) {
-      const piecesPerTick = Math.ceil((total * TICK_SECONDS) / FULL_PRINT_SECONDS);
-      for (const piece of missing.slice(0, piecesPerTick)) {
+      for (const piece of missing.slice(0, PIECES_AHEAD)) {
         actions.push({ type: 'print', bodyId: spec.id, piece });
       }
     }

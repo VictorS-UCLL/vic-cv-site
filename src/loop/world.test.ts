@@ -34,7 +34,7 @@ describe('smash and repair', () => {
     expect(missing(world)).toBe(0);
     run(world, 1);
     expect(missing(world)).toBeGreaterThan(0);
-    run(world, 8);
+    run(world, 14);
     expect(missing(world)).toBe(0);
     const statuses = world.log.filter((line) => line.bodyId === planet.id).map((line) => line.status);
     expect(statuses.slice(-4)).toEqual(['OutOfSync', 'Progressing', 'Synced', 'Healthy']);
@@ -44,12 +44,12 @@ describe('smash and repair', () => {
     ['top', [0, 1, 0]],
     ['side', [1, 0, 0]],
     ['bottom', [0, -1, 0]],
-  ])('repairing a hit on the %s takes about 4 seconds', (_side, direction) => {
+  ])('a hit on the %s is repaired within 6 to 11 seconds', (_side, direction) => {
     const world = createWorld(system);
     hit(world, planet.id, direction);
     const seconds = runUntil(world, () => missing(world) === 0);
-    expect(seconds).toBeGreaterThan(3);
-    expect(seconds).toBeLessThan(5);
+    expect(seconds).toBeGreaterThan(6);
+    expect(seconds).toBeLessThan(11);
   });
 
   test('chunks near the impact are the fastest', () => {
@@ -65,12 +65,12 @@ describe('smash and repair', () => {
   test('a second smash during a repair is repaired too', () => {
     const world = createWorld(system);
     hit(world, planet.id, UP);
-    run(world, 2);
+    const broken = missing(world);
+    runUntil(world, () => missing(world) < broken / 2);
     const halfway = missing(world);
-    expect(halfway).toBeGreaterThan(0);
     hit(world, planet.id, [0, -1, 0]);
     expect(missing(world)).toBeGreaterThan(halfway);
-    run(world, 8);
+    run(world, 14);
     expect(missing(world)).toBe(0);
   });
 
@@ -80,7 +80,7 @@ describe('smash and repair', () => {
       hit(world, planet.id, UP);
       return runUntil(world, () => missing(world) === 0, fps);
     });
-    expect(Math.abs(times[0] - times[1])).toBeLessThan(0.2);
+    expect(Math.abs(times[0] - times[1]) / times[0]).toBeLessThan(0.1);
   });
 
   test('debris is cleaned up', () => {
@@ -96,8 +96,65 @@ describe('smash and repair', () => {
     hit(world, 'extra', UP);
     expect(missing(world, 'extra')).toBeGreaterThan(0);
     expect(missing(world)).toBe(0);
-    run(world, 8);
+    run(world, 14);
     expect(missing(world, 'extra')).toBe(0);
+  });
+});
+
+describe('the printer', () => {
+  test('nothing is printed while the debris is still flying', () => {
+    const world = createWorld(system);
+    hit(world, planet.id, UP);
+    const body = world.actual.bodies[planet.id];
+    const broken = missing(world);
+    while (body.debris.length > 0) {
+      expect(missing(world)).toBe(broken);
+      expect(body.printer.lowered).toBe(0);
+      step(world, 1 / 60);
+    }
+    runUntil(world, () => missing(world) < broken);
+    expect(body.printer.lowered).toBe(1); // the nozzle came down first
+  });
+
+  test('every piece is laid right under the nozzle', () => {
+    const world = createWorld(system);
+    hit(world, planet.id, UP);
+    const body = world.actual.bodies[planet.id];
+    const shapes = world.shapes[planet.id];
+    const wedgeWidth = (2 * Math.PI * planet.radius) / planet.wedges;
+    let checked = 0;
+    while (missing(world) > 0) {
+      const before = [...body.placedAt];
+      step(world, 1 / 240); // small steps, so the nozzle has hardly moved on when we look
+      const laid = shapes.filter((shape, i) => before[i] === null && body.placedAt[i] !== null && shape.ring === 2);
+      for (const shape of laid) {
+        expect(distance(shape.centre, body.printer.tip)).toBeLessThan(wedgeWidth);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  test('the nozzle never jumps, not even across a gap', () => {
+    const world = createWorld(system);
+    // A hit on the side leaves half circles, so there is a gap to cross on every layer.
+    hit(world, planet.id, [1, 0, 0]);
+    const { printer } = world.actual.bodies[planet.id];
+    runUntil(world, () => printer.lowered === 1);
+    let last = printer.tip;
+    while (missing(world) > 0) {
+      step(world, 1 / 60);
+      expect(distance(printer.tip, last)).toBeLessThan(0.5); // at most one frame of travel
+      last = printer.tip;
+    }
+  });
+
+  test('the nozzle leaves when the work is done', () => {
+    const world = createWorld(system);
+    hit(world, planet.id, UP);
+    runUntil(world, () => missing(world) === 0);
+    run(world, 1);
+    expect(world.actual.bodies[planet.id].printer.lowered).toBe(0);
   });
 });
 
@@ -172,7 +229,7 @@ describe('the log', () => {
     const world = createWorld(system);
     for (let i = 0; i < 4; i++) {
       hit(world, planet.id, UP);
-      run(world, 8);
+      run(world, 14);
     }
     const before = world.log;
     run(world, 3);

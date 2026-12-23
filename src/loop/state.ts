@@ -23,13 +23,24 @@ export interface Chunk {
   size: number;
 }
 
+export interface Printer {
+  /** What the loop asked for, in printing order. Replaced on every tick. */
+  queue: number[];
+  /** How much of the first piece in the queue is done, from 0 to 1. */
+  laid: number;
+  /** Tip of the nozzle, measured from the centre of the body. */
+  tip: Vec3;
+  /** 0 is up and out of sight, 1 is down and ready to print. */
+  lowered: number;
+}
+
 export interface BodyState {
   position: Vec3;
   /** One entry per piece: the time it was put in place, or null when it is missing. */
   placedAt: (number | null)[];
-  /** Last time pieces were knocked off. */
-  damagedAt: number;
+  /** Pieces that broke off and are still flying around. */
   debris: Chunk[];
+  printer: Printer;
 }
 
 export interface Meteor {
@@ -78,8 +89,8 @@ export function createActualState(desired: BodySpec[]): ActualState {
     bodies[spec.id] = {
       position: orbitPosition(spec, 0),
       placedAt: new Array(pieceCount(spec)).fill(-Infinity),
-      damagedAt: -Infinity,
       debris: [],
+      printer: { queue: [], laid: 0, tip: [0, 0, 0], lowered: 0 },
     };
   }
   return {

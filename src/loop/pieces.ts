@@ -36,9 +36,10 @@ export function pieceShapes(spec: BodySpec): PieceShape[] {
     const y = -spec.radius + (layer + 0.5) * height;
     // Pythagoras: how wide a sphere is at this height.
     const radius = Math.sqrt(spec.radius ** 2 - y ** 2);
-    // Turn every layer a bit further than the last. The cuts then never line up, so a break
-    // has a jagged edge instead of a straight one, like bricks in a wall.
-    const turn = layer * 2.4;
+    // Start every layer a bit further than the last. The cuts then don't line up, so a break
+    // has a jagged edge instead of a straight one, like bricks in a wall. It is a small step,
+    // so the nozzle can go on to the next layer almost where it finished this one.
+    const turn = layer * wedgeAngle * 0.4;
 
     for (let wedge = 0; wedge < spec.wedges; wedge++) {
       const angle = turn + wedge * wedgeAngle;

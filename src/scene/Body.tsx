@@ -133,7 +133,8 @@ function drawPieces(meshes: InstancedMesh[], shapes: PieceShape[], inPlace: Matr
     const placedAt = body.placedAt[i];
     let place = NOTHING; // missing: draw it with no size
     if (placedAt !== null) {
-      const laid = (time - placedAt) / LAYING_SECONDS;
+      // Never quite flat: a piece without height would flicker against the layer below it.
+      const laid = Math.max((time - placedAt) / LAYING_SECONDS, 0.25);
       place = laid >= 1 ? inPlace[i] : placeOf(shape, laid, matrix);
     }
     // Pieces are numbered ring by ring within a wedge, so every third one is in the same ring.
