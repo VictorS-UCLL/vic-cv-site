@@ -1,23 +1,36 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { RINGS } from '../loop/pieces';
 
 /** A shape seen from the side: [distance from the axis, height], counter-clockwise. */
 type Outline = [out: number, height: number][];
 
 /**
- * One piece. The outer edge bulges like a squeezed line of filament. Where two layers meet,
- * that leaves the groove you see as a layer line. The cut sides stay flat, so neighbours
+ * A piece of the outer wall bulges like a squeezed line of filament. Where two layers meet,
+ * that leaves the groove you see as a layer line. All other sides stay flat, so neighbours
  * close up tightly.
  */
-const PIECE: Outline = [
-  [0, -0.5],
-  [0.965, -0.5],
-  [0.99, -0.35],
-  [1, -0.12],
-  [1, 0.12],
-  [0.99, 0.35],
-  [0.965, 0.5],
-  [0, 0.5],
-];
+function pieceOutline(ring: number): Outline {
+  const inner = ring / RINGS;
+  const outer = (ring + 1) / RINGS;
+  if (ring < RINGS - 1) {
+    return [
+      [inner, -0.5],
+      [outer, -0.5],
+      [outer, 0.5],
+      [inner, 0.5],
+    ];
+  }
+  return [
+    [inner, -0.5],
+    [0.965, -0.5],
+    [0.99, -0.35],
+    [1, -0.12],
+    [1, 0.12],
+    [0.99, 0.35],
+    [0.965, 0.5],
+    [inner, 0.5],
+  ];
+}
 
 /** The hot line: a thin strip along the outer top edge of a piece. */
 const HOT_LINE: Outline = [
@@ -28,13 +41,13 @@ const HOT_LINE: Outline = [
 ];
 
 /** Straight steps used to approximate the curve of one wedge. */
-const STEPS = 5;
+const STEPS = 3;
 
 /**
  * Sweeps an outline part of the way around the vertical axis, like a slice of cake.
- * The result has radius 1 and height 1. Every piece of a body is this same shape, stretched
- * to the size of its layer. That is what makes instancing possible: hundreds of pieces, one
- * draw call.
+ * The result fits a layer of radius 1 and height 1. All pieces in the same ring share one
+ * shape, stretched to the size of their layer. That is what makes instancing possible:
+ * hundreds of pieces, one draw call.
  */
 function sweep(outline: Outline, wedges: number): BufferGeometry {
   const points: number[] = [];
@@ -68,5 +81,5 @@ function sweep(outline: Outline, wedges: number): BufferGeometry {
   return geometry;
 }
 
-export const createPiece = (wedges: number) => sweep(PIECE, wedges);
+export const createPiece = (ring: number, wedges: number) => sweep(pieceOutline(ring), wedges);
 export const createHotLine = (wedges: number) => sweep(HOT_LINE, wedges);

@@ -2,20 +2,25 @@
 // The renderer draws this and nothing else.
 
 import type { BodySpec } from '../data/system';
-import type { Vec3 } from './pieces';
+import { pieceCount } from './pieces';
+import type { Vec3 } from './vec';
 
 /** A freshly printed piece is hot for this long. */
 export const COOLING_SECONDS = 0.35;
 
-export interface Debris {
-  /** Which piece of the body this was, so it can be drawn in the right shape. */
-  piece: number;
+/** A lump of pieces that broke off together. */
+export interface Chunk {
+  pieces: number[];
+  /** Middle of the lump while it was still part of the body. */
+  centre: Vec3;
   position: Vec3;
   velocity: Vec3;
   spinAxis: Vec3;
   spinSpeed: number;
   angle: number;
   age: number;
+  /** 1 is full size. It is removed at 0. */
+  size: number;
 }
 
 export interface BodyState {
@@ -24,7 +29,7 @@ export interface BodyState {
   placedAt: (number | null)[];
   /** Last time pieces were knocked off. */
   damagedAt: number;
-  debris: Debris[];
+  debris: Chunk[];
 }
 
 export interface Meteor {
@@ -36,12 +41,26 @@ export interface Meteor {
   progress: number;
 }
 
+export interface BlackHole {
+  age: number;
+  radius: number;
+  /** 0 while the explosion is still spreading, then up to 1. */
+  pull: number;
+  /** True once there is nothing left to swallow. */
+  closing: boolean;
+}
+
 export interface ActualState {
   /** Seconds since the scene started. It stands still when the scene is paused. */
   time: number;
   bodies: Record<string, BodyState>;
   meteors: Meteor[];
-  lastImpactAt: number;
+  /** The star is about to blow: 0 when it was hit, 1 when it goes. */
+  supernova: { progress: number } | null;
+  /** Sits where the star belongs. */
+  blackHole: BlackHole | null;
+  /** The last thing that shook the camera. */
+  shock: { at: number; strength: number };
 }
 
 export function orbitPosition(spec: BodySpec, time: number): Vec3 {
@@ -50,16 +69,25 @@ export function orbitPosition(spec: BodySpec, time: number): Vec3 {
   return [Math.cos(angle) * spec.orbit.radius, 0, Math.sin(angle) * spec.orbit.radius];
 }
 
+export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => placedAt !== null);
+
 /** The scene starts complete, with every piece placed long ago and therefore cold. */
 export function createActualState(desired: BodySpec[]): ActualState {
   const bodies: Record<string, BodyState> = {};
   for (const spec of desired) {
     bodies[spec.id] = {
       position: orbitPosition(spec, 0),
-      placedAt: new Array(spec.layers * spec.wedges).fill(-Infinity),
+      placedAt: new Array(pieceCount(spec)).fill(-Infinity),
       damagedAt: -Infinity,
       debris: [],
     };
   }
-  return { time: 0, bodies, meteors: [], lastImpactAt: -Infinity };
+  return {
+    time: 0,
+    bodies,
+    meteors: [],
+    supernova: null,
+    blackHole: null,
+    shock: { at: -Infinity, strength: 0 },
+  };
 }

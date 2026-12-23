@@ -1,26 +1,30 @@
-// THE WORLD. Owns the actual state and is the only code that changes it.
-// It moves things, breaks things, and carries out what the loop asks for.
+// THE WORLD. Owns the actual state. Together with debris.ts and blackHole.ts, which it calls,
+// it is the only code that changes it: things move, things break, and the loop's requests are
+// carried out.
 //
 // The state is changed in place instead of copied. It is updated on every frame, and copying
-// hundreds of pieces 60 times a second would only create garbage to clean up.
+// thousands of pieces 60 times a second would only create garbage to clean up.
 
 import type { BodySpec } from '../data/system';
-import { pieceShapes, type Vec3 } from './pieces';
+import { advanceCollapse, fallInwards, startSupernova } from './blackHole';
+import { breakOff, moveDebris } from './debris';
+import { pieceShapes, type PieceShape } from './pieces';
 import { reconcile, TICK_SECONDS } from './reconcile';
-import { createActualState, orbitPosition, type ActualState } from './state';
+import { createActualState, hasPieces, orbitPosition, type ActualState, type Meteor } from './state';
 import { updateLog, type LogLine } from './syncLog';
+import { add, distance, randomDirection, scale, unit, type Vec3 } from './vec';
 
-// How the smash feels. These are the numbers to play with.
+// How a smash feels. These are the numbers to play with, together with those in debris.ts.
 const METEOR_SECONDS = 0.55;
 const HIT_PAUSE_SECONDS = 0.07; // everything freezes for a moment on impact, which sells the weight
 const BLAST_REACH = 1.45; // in body radii, measured from the point of impact
-const BLAST_SPEED = 17; // speed of a piece right at the impact
-const DAMPING = 2.2; // higher means debris slows down sooner
-export const DEBRIS_SECONDS = 1.9;
+const BLAST_SPEED = 17; // speed of a chunk right at the impact
 
 export interface World {
   desired: BodySpec[];
   actual: ActualState;
+  /** The pieces of each body. Worked out once, because they never change. */
+  shapes: Record<string, PieceShape[]>;
   log: LogLine[];
   hitPause: number;
   sinceLastTick: number;
@@ -28,8 +32,9 @@ export interface World {
 
 export function createWorld(desired: BodySpec[]): World {
   const actual = createActualState(desired);
+  const shapes = Object.fromEntries(desired.map((spec) => [spec.id, pieceShapes(spec)]));
   const log = updateLog([], reconcile(desired, actual).reports, 0);
-  return { desired, actual, log, hitPause: 0, sinceLastTick: 0 };
+  return { desired, actual, shapes, log, hitPause: 0, sinceLastTick: 0 };
 }
 
 /** Advances the world. Called once per frame with the seconds since the previous frame. */
@@ -43,9 +48,10 @@ export function step(world: World, elapsed: number): void {
   }
 
   world.actual.time += dt;
-  moveBodies(world);
-  moveDebris(world, dt);
+  moveBodies(world, dt);
   moveMeteors(world, dt);
+  advanceCollapse(world, dt);
+  moveDebris(world.actual, dt);
 
   // Frames come at any rate, the loop does not. Save up time and spend it in whole ticks.
   world.sinceLastTick += dt;
@@ -64,104 +70,77 @@ function tick(world: World): void {
   world.log = updateLog(world.log, reports, world.actual.time);
 }
 
+function moveBodies(world: World, dt: number): void {
+  const pull = world.actual.blackHole?.pull ?? 0;
+  for (const spec of world.desired) {
+    const body = world.actual.bodies[spec.id];
+    // A planet that is completely gone goes back to its orbit, ready to be printed there.
+    if (pull > 0 && hasPieces(body)) body.position = fallInwards(body.position, pull, dt);
+    else body.position = orbitPosition(spec, world.actual.time);
+  }
+}
+
 /** `direction` points from the centre of the body to the spot that should be hit. */
 export function launchMeteor(world: World, bodyId: string, direction: Vec3): void {
-  const length = Math.hypot(...direction);
-  const unit = direction.map((n) => n / length) as Vec3;
-  const [x, y, z] = world.actual.bodies[bodyId].position;
+  const body = world.actual.bodies[bodyId];
+  if (!hasPieces(body)) return; // nothing there to hit
+  const towards = unit(direction);
   world.actual.meteors.push({
     bodyId,
-    direction: unit,
+    direction: towards,
     // It starts far out on the side it will hit, and higher up, so you see it come in.
-    start: [x + unit[0] * 8, y + unit[1] * 8 + 3, z + unit[2] * 8],
+    start: add(add(body.position, scale(towards, 8)), [0, 3, 0]),
     progress: 0,
   });
 }
 
 /** Where a meteor is now. The target is read fresh each time because the body keeps moving. */
-export function meteorPosition(world: World, meteor: World['actual']['meteors'][number]): Vec3 {
+export function meteorPosition(world: World, meteor: Meteor): Vec3 {
   const spec = findSpec(world, meteor.bodyId);
-  const centre = world.actual.bodies[meteor.bodyId].position;
-  // Squaring makes it speed up on the way in.
-  const t = meteor.progress ** 2;
-  return meteor.start.map((from, i) => {
-    const target = centre[i] + meteor.direction[i] * spec.radius;
-    return from + (target - from) * t;
-  }) as Vec3;
-}
-
-function moveBodies(world: World): void {
-  for (const spec of world.desired) {
-    world.actual.bodies[spec.id].position = orbitPosition(spec, world.actual.time);
-  }
+  const target = add(world.actual.bodies[meteor.bodyId].position, scale(meteor.direction, spec.radius));
+  const t = meteor.progress ** 2; // squared, so it speeds up on the way in
+  return add(scale(meteor.start, 1 - t), scale(target, t));
 }
 
 function moveMeteors(world: World, dt: number): void {
   for (const meteor of world.actual.meteors) {
     meteor.progress += dt / METEOR_SECONDS;
-    if (meteor.progress >= 1) smash(world, meteor.bodyId, meteor.direction);
+    if (meteor.progress >= 1) hit(world, meteor.bodyId, meteor.direction);
   }
   world.actual.meteors = world.actual.meteors.filter((meteor) => meteor.progress < 1);
 }
 
-/** Knocks off every piece within reach of the impact. The closer the piece, the faster it goes. */
-export function smash(world: World, bodyId: string, direction: Vec3): void {
+/** A planet breaks. The star does not survive a hit at all. */
+export function hit(world: World, bodyId: string, direction: Vec3): void {
   const spec = findSpec(world, bodyId);
-  const body = world.actual.bodies[bodyId];
-  const impact = direction.map((n) => n * spec.radius) as Vec3;
-  // The push comes from just under the surface, so pieces burst out instead of being pressed in.
-  const push = direction.map((n) => n * spec.radius * 0.35) as Vec3;
+  if (!hasPieces(world.actual.bodies[bodyId])) return; // it went down while the meteor was on its way
+  if (spec.orbit === null) startSupernova(world);
+  else smash(world, spec, direction);
+}
 
-  pieceShapes(spec).forEach((shape, piece) => {
-    if (body.placedAt[piece] === null) return;
+/** Knocks off every piece within reach of the impact. The closer the chunk, the faster it goes. */
+function smash(world: World, spec: BodySpec, direction: Vec3): void {
+  const { actual } = world;
+  const body = actual.bodies[spec.id];
+  const shapes = world.shapes[spec.id];
+  const impact = scale(direction, spec.radius);
+  const reach = BLAST_REACH * spec.radius;
 
-    const distance = Math.hypot(...shape.centre.map((n, i) => n - impact[i]));
-    const force = 1 - distance / (BLAST_REACH * spec.radius);
-    if (force <= 0) return; // too far away, this piece stays put
+  const broken = [...shapes.keys()].filter(
+    (piece) => body.placedAt[piece] !== null && distance(shapes[piece].centre, impact) < reach,
+  );
+  if (broken.length === 0) return;
 
-    const away = shape.centre.map((n, i) => n - push[i] + (Math.random() - 0.5) * 0.5) as Vec3;
-    const length = Math.hypot(...away);
-    body.placedAt[piece] = null;
-    body.damagedAt = world.actual.time;
-    body.debris.push({
-      piece,
-      position: shape.centre.map((n, i) => n + body.position[i]) as Vec3,
-      // Squared, so the nearest pieces shoot off while the furthest only drift loose.
-      velocity: away.map((n) => (n / length) * force ** 2 * BLAST_SPEED) as Vec3,
-      spinAxis: randomDirection(),
-      spinSpeed: 2 + force * 14,
-      angle: 0,
-      age: 0,
-    });
+  breakOff(body, shapes, broken, actual.time, impact, (centre) => {
+    const force = 1 - distance(centre, impact) / reach;
+    // The push comes from just under the surface, so chunks burst out instead of being pressed in.
+    const away = unit(add(centre, scale(impact, -0.35)));
+    // Squared, so the nearest chunks shoot off while the furthest only drift loose.
+    const speed = 0.4 + force ** 2 * BLAST_SPEED;
+    return scale(unit(add(away, scale(randomDirection(), 0.35))), speed);
   });
-
-  // Rapid clicking should not pile up debris forever. The oldest pieces go first.
-  body.debris = body.debris.slice(-spec.layers * spec.wedges);
-  world.actual.lastImpactAt = world.actual.time;
+  actual.shock = { at: actual.time, strength: 0.16 };
   world.hitPause = HIT_PAUSE_SECONDS;
-}
-
-function moveDebris(world: World, dt: number): void {
-  // The same slow-down over a second at any frame rate.
-  const keep = Math.exp(-DAMPING * dt);
-  for (const body of Object.values(world.actual.bodies)) {
-    for (const debris of body.debris) {
-      for (let i = 0; i < 3; i++) {
-        debris.velocity[i] *= keep;
-        debris.position[i] += debris.velocity[i] * dt;
-      }
-      debris.spinSpeed *= keep;
-      debris.angle += debris.spinSpeed * dt;
-      debris.age += dt;
-    }
-    body.debris = body.debris.filter((debris) => debris.age < DEBRIS_SECONDS);
-  }
-}
-
-function randomDirection(): Vec3 {
-  const v: Vec3 = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5];
-  const length = Math.hypot(...v) || 1;
-  return [v[0] / length, v[1] / length, v[2] / length];
 }
 
 function findSpec(world: World, bodyId: string): BodySpec {

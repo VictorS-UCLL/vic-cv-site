@@ -1,13 +1,17 @@
 // Where each piece of a body belongs. Plain numbers, so the loop and the renderer can share it.
 
 import type { BodySpec } from '../data/system';
+import type { Vec3 } from './vec';
 
-export type Vec3 = [x: number, y: number, z: number];
+/** Every wedge is also cut into rings, from the core to the outer wall. */
+export const RINGS = 3;
 
 export interface PieceShape {
+  /** 0 is the core, RINGS - 1 is the outer wall. */
+  ring: number;
   /** Height of the middle of the layer, measured from the centre of the body. */
   y: number;
-  /** How far this layer reaches from the axis. */
+  /** How far the whole layer reaches from the axis. */
   radius: number;
   height: number;
   /** Rotation of the wedge around the vertical axis, in radians. */
@@ -15,6 +19,9 @@ export interface PieceShape {
   /** Middle of the piece, measured from the centre of the body. */
   centre: Vec3;
 }
+
+export const pieceCount = (spec: BodySpec) => spec.layers * spec.wedges * RINGS;
+export const layerOf = (spec: BodySpec, piece: number) => Math.floor(piece / (spec.wedges * RINGS));
 
 /**
  * All pieces of a body, numbered from the bottom layer up and around each layer.
@@ -29,25 +36,26 @@ export function pieceShapes(spec: BodySpec): PieceShape[] {
     const y = -spec.radius + (layer + 0.5) * height;
     // Pythagoras: how wide a sphere is at this height.
     const radius = Math.sqrt(spec.radius ** 2 - y ** 2);
+    // Turn every layer a bit further than the last. The cuts then never line up, so a break
+    // has a jagged edge instead of a straight one, like bricks in a wall.
+    const turn = layer * 2.4;
 
     for (let wedge = 0; wedge < spec.wedges; wedge++) {
-      const angle = wedge * wedgeAngle;
+      const angle = turn + wedge * wedgeAngle;
       const middle = angle + wedgeAngle / 2;
-      // The balance point of a thin wedge lies about two thirds of the way out.
-      const out = radius * (2 / 3);
-      shapes.push({
-        y,
-        radius,
-        height,
-        angle,
-        // Minus on z because Three.js turns counter-clockwise when seen from above.
-        centre: [Math.cos(middle) * out, y, -Math.sin(middle) * out],
-      });
+      for (let ring = 0; ring < RINGS; ring++) {
+        const out = (radius * (ring + 0.5)) / RINGS;
+        shapes.push({
+          ring,
+          y,
+          radius,
+          height,
+          angle,
+          // Minus on z because Three.js turns counter-clockwise when seen from above.
+          centre: [Math.cos(middle) * out, y, -Math.sin(middle) * out],
+        });
+      }
     }
   }
   return shapes;
-}
-
-export function layerOf(spec: BodySpec, piece: number): number {
-  return Math.floor(piece / spec.wedges);
 }

@@ -16,7 +16,7 @@ export const TICK_SECONDS = 0.05;
 const SELF_HEAL_DELAY_SECONDS = 0.6;
 
 /** Time to print a whole body. A smash breaks part of one, so most repairs are shorter. */
-const FULL_PRINT_SECONDS = 5.5;
+const FULL_PRINT_SECONDS = 4.5;
 
 // Argo CD's words, in the order a repair goes through them:
 //   OutOfSync    pieces are missing and the repair has not started
@@ -39,6 +39,8 @@ export interface BodyReport {
   /** The layer being printed, counted from 1, or null when nothing is missing. */
   layer: number | null;
   layers: number;
+  /** The body in a lower wave that has to be healthy first, if there is one. */
+  waitingFor: string | null;
 }
 
 export function reconcile(
@@ -48,22 +50,29 @@ export function reconcile(
   const actions: PrintAction[] = [];
   const reports: BodyReport[] = [];
 
+  const isHealthy = (spec: BodySpec) =>
+    actual.bodies[spec.id].placedAt.every(
+      (placedAt) => placedAt !== null && actual.time - placedAt >= COOLING_SECONDS,
+    );
+  const unhealthy = desired.filter((spec) => !isHealthy(spec));
+
   for (const spec of desired) {
     const body = actual.bodies[spec.id];
-    const total = spec.layers * spec.wedges;
+    const total = body.placedAt.length;
 
     // The difference between desired and actual. Pieces are numbered from the bottom up,
     // so this list is already in printing order.
     const missing: number[] = [];
-    let hot = false;
-    for (let piece = 0; piece < total; piece++) {
-      const placedAt = body.placedAt[piece];
+    body.placedAt.forEach((placedAt, piece) => {
       if (placedAt === null) missing.push(piece);
-      else if (actual.time - placedAt < COOLING_SECONDS) hot = true;
-    }
+    });
 
-    const waiting = actual.time - body.damagedAt < SELF_HEAL_DELAY_SECONDS;
-    if (missing.length > 0 && !waiting) {
+    const waitingFor = unhealthy.find((other) => other.wave < spec.wave) ?? null;
+    const justDamaged = actual.time - body.damagedAt < SELF_HEAL_DELAY_SECONDS;
+    // Nothing can be printed next to a black hole. The loop keeps looking until it is gone.
+    const canPrint = !waitingFor && !justDamaged && !actual.blackHole;
+
+    if (canPrint) {
       const piecesPerTick = Math.ceil((total * TICK_SECONDS) / FULL_PRINT_SECONDS);
       for (const piece of missing.slice(0, piecesPerTick)) {
         actions.push({ type: 'print', bodyId: spec.id, piece });
@@ -71,8 +80,8 @@ export function reconcile(
     }
 
     let status: Status;
-    if (missing.length > 0) status = waiting ? 'OutOfSync' : 'Progressing';
-    else status = hot ? 'Synced' : 'Healthy';
+    if (missing.length > 0) status = canPrint ? 'Progressing' : 'OutOfSync';
+    else status = unhealthy.includes(spec) ? 'Synced' : 'Healthy';
 
     reports.push({
       bodyId: spec.id,
@@ -81,6 +90,7 @@ export function reconcile(
       total,
       layer: missing.length > 0 ? layerOf(spec, missing[0]) + 1 : null,
       layers: spec.layers,
+      waitingFor: waitingFor?.id ?? null,
     });
   }
 

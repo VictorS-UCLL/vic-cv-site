@@ -3,61 +3,89 @@ import type { BodySpec } from '../data/system';
 import { reconcile } from './reconcile';
 import { createActualState } from './state';
 
+// 10 layers of 8 wedges and 3 rings: 24 pieces per layer, 240 in total.
 const planet: BodySpec = {
   id: 'planet',
   name: 'Planet',
+  wave: 1,
   radius: 1,
   layers: 10,
   wedges: 8,
   colour: '#fff',
   orbit: { radius: 3, periodSeconds: 60, startAngle: 0 },
 };
+const star: BodySpec = { ...planet, id: 'star', name: 'Star', wave: 0, orbit: null };
 
-/** A planet with the given pieces missing, long enough after the damage for repairs to start. */
-function damaged(pieces: number[], secondsAgo = 10) {
-  const actual = createActualState([planet]);
+/** A system with the given pieces missing, long enough after the damage for repairs to start. */
+function damaged(missing: { planet?: number[]; star?: number[] }, secondsAgo = 10) {
+  const actual = createActualState([star, planet]);
   actual.time = 100;
-  actual.bodies.planet.damagedAt = actual.time - secondsAgo;
-  for (const piece of pieces) actual.bodies.planet.placedAt[piece] = null;
+  for (const [id, pieces] of Object.entries(missing)) {
+    actual.bodies[id].damagedAt = actual.time - secondsAgo;
+    for (const piece of pieces) actual.bodies[id].placedAt[piece] = null;
+  }
   return actual;
 }
+const run = (actual: ReturnType<typeof damaged>) => {
+  const { actions, reports } = reconcile([star, planet], actual);
+  return { actions, star: reports[0], planet: reports[1] };
+};
 
-describe('reconcile', () => {
+describe('one body', () => {
   test('does nothing when actual matches desired', () => {
-    const { actions, reports } = reconcile([planet], damaged([]));
-    expect(actions).toEqual([]);
-    expect(reports[0]).toMatchObject({ status: 'Healthy', inPlace: 80, total: 80, layer: null });
+    const result = run(damaged({}));
+    expect(result.actions).toEqual([]);
+    expect(result.planet).toMatchObject({ status: 'Healthy', inPlace: 240, total: 240, layer: null });
   });
 
   test('prints the lowest missing layer first', () => {
-    const { actions, reports } = reconcile([planet], damaged([79, 33, 17]));
-    expect(actions[0].piece).toBe(17);
-    expect(reports[0]).toMatchObject({ status: 'Progressing', layer: 3 });
+    const result = run(damaged({ planet: [200, 100, 60] }));
+    expect(result.actions[0].piece).toBe(60);
+    expect(result.planet).toMatchObject({ status: 'Progressing', layer: 3 });
   });
 
   test('only ever asks for pieces that are missing', () => {
-    const { actions } = reconcile([planet], damaged([5]));
-    expect(actions).toEqual([{ type: 'print', bodyId: 'planet', piece: 5 }]);
+    expect(run(damaged({ planet: [5] })).actions).toEqual([{ type: 'print', bodyId: 'planet', piece: 5 }]);
   });
 
   test('waits a moment after damage before repairing', () => {
-    const { actions, reports } = reconcile([planet], damaged([5, 6], 0.1));
-    expect(actions).toEqual([]);
-    expect(reports[0]).toMatchObject({ status: 'OutOfSync', inPlace: 78 });
+    const result = run(damaged({ planet: [5, 6] }, 0.1));
+    expect(result.actions).toEqual([]);
+    expect(result.planet).toMatchObject({ status: 'OutOfSync', inPlace: 238 });
   });
 
   test('is Synced while the last pieces are hot, then Healthy', () => {
-    const actual = damaged([]);
-    actual.bodies.planet.placedAt[79] = actual.time - 0.1;
-    expect(reconcile([planet], actual).reports[0].status).toBe('Synced');
+    const actual = damaged({});
+    actual.bodies.planet.placedAt[239] = actual.time - 0.1;
+    expect(run(actual).planet.status).toBe('Synced');
     actual.time += 1;
-    expect(reconcile([planet], actual).reports[0].status).toBe('Healthy');
+    expect(run(actual).planet.status).toBe('Healthy');
   });
 
   test('does not change the state it is given', () => {
-    const actual = damaged([1, 2, 3]);
+    const actual = damaged({ planet: [1, 2, 3] });
     const before = structuredClone(actual);
-    reconcile([planet], actual);
+    run(actual);
     expect(actual).toEqual(before);
+  });
+});
+
+describe('rebuild order', () => {
+  test('a planet waits while the star is missing pieces', () => {
+    const result = run(damaged({ star: [7], planet: [5] }));
+    expect(result.actions).toEqual([{ type: 'print', bodyId: 'star', piece: 7 }]);
+    expect(result.planet).toMatchObject({ status: 'OutOfSync', waitingFor: 'star' });
+  });
+
+  test('the star never waits for a planet', () => {
+    expect(run(damaged({ planet: [5] })).star).toMatchObject({ status: 'Healthy', waitingFor: null });
+  });
+
+  test('nothing is printed while there is a black hole', () => {
+    const actual = damaged({ star: [7], planet: [5] });
+    actual.blackHole = { age: 1, radius: 1, pull: 1, closing: false };
+    const result = run(actual);
+    expect(result.actions).toEqual([]);
+    expect(result.star.status).toBe('OutOfSync');
   });
 });

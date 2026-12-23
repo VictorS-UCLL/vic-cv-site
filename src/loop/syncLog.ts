@@ -2,7 +2,7 @@
 
 import type { BodyReport, Status } from './reconcile';
 
-const MAX_LINES = 8;
+const MAX_LINES = 10;
 
 export interface LogLine {
   id: number;
@@ -13,8 +13,10 @@ export interface LogLine {
 }
 
 function describe(report: BodyReport): string {
-  const { status, inPlace, total, layer, layers } = report;
-  if (status === 'OutOfSync') return `${total - inPlace} of ${total} pieces missing`;
+  const { status, inPlace, total, layer, layers, waitingFor } = report;
+  if (status === 'OutOfSync') {
+    return `${total - inPlace} of ${total} pieces missing${waitingFor ? `, waiting for ${waitingFor}` : ''}`;
+  }
   if (status === 'Progressing') return `layer ${layer} of ${layers}, ${inPlace} of ${total} pieces in place`;
   return `${inPlace} of ${total} pieces in place`;
 }
@@ -26,9 +28,11 @@ function describe(report: BodyReport): string {
  */
 export function updateLog(log: LogLine[], reports: BodyReport[], time: number): LogLine[] {
   let next = log;
+  const lastLine = (bodyId: string) => next.findLast((line) => line.bodyId === bodyId);
+
   for (const report of reports) {
     const text = describe(report);
-    const last = next.findLast((line) => line.bodyId === report.bodyId);
+    const last = lastLine(report.bodyId);
 
     if (last?.status !== report.status) {
       const id = (next.at(-1)?.id ?? 0) + 1;
@@ -37,5 +41,10 @@ export function updateLog(log: LogLine[], reports: BodyReport[], time: number): 
       next = next.map((line) => (line === last ? { ...line, text } : line));
     }
   }
-  return next.length > MAX_LINES ? next.slice(-MAX_LINES) : next;
+
+  if (next === log) return log;
+  // Old lines scroll away, but never the last line of a body. It says how that body is now,
+  // and without it the next tick would think the status had changed.
+  const oldest = next.length - MAX_LINES;
+  return next.filter((line, i) => i >= oldest || line === lastLine(line.bodyId));
 }

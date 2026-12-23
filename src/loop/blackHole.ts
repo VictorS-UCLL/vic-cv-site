@@ -1,0 +1,91 @@
+// What happens when the star itself goes: it explodes, leaves a black hole, and the black hole
+// swallows every planet. This file only causes the damage. The rebuild is the loop's work.
+
+import type { BodySpec } from '../data/system';
+import { breakOff } from './debris';
+import { hasPieces, type BlackHole } from './state';
+import { add, length, scale, unit, type Vec3 } from './vec';
+import type { World } from './world';
+
+const CHARGE_SECONDS = 1.3; // the star swells and trembles before it goes
+const HOLE_RADIUS = 0.75;
+const PULL_AFTER_SECONDS = 0.9; // let the explosion spread before everything is dragged back
+const PLANET_PULL = 4;
+const TEAR_DISTANCE = 1.7; // closer than this, pieces are ripped off a planet
+
+export function startSupernova(world: World): void {
+  if (world.actual.supernova || world.actual.blackHole) return; // it can only go once at a time
+  world.actual.supernova = { progress: 0 };
+}
+
+export function advanceCollapse(world: World, dt: number): void {
+  const { supernova, blackHole } = world.actual;
+  if (supernova) {
+    supernova.progress += dt / CHARGE_SECONDS;
+    if (supernova.progress >= 1) explode(world);
+  } else if (blackHole) {
+    for (const spec of world.desired) tearApart(world, spec);
+    growOrClose(world, blackHole, dt);
+  }
+}
+
+function explode(world: World): void {
+  const { actual } = world;
+  for (const spec of world.desired.filter((candidate) => candidate.orbit === null)) {
+    const body = actual.bodies[spec.id];
+    breakOff(body, world.shapes[spec.id], piecesOf(world, spec), actual.time, null, (centre) =>
+      scale(unit(centre), 8 + Math.random() * 12),
+    );
+  }
+  actual.supernova = null;
+  actual.blackHole = { age: 0, radius: 0, pull: 0, closing: false };
+  actual.shock = { at: actual.time, strength: 0.45 };
+  world.hitPause = 0.1;
+}
+
+function growOrClose(world: World, hole: BlackHole, dt: number): void {
+  const { actual } = world;
+  hole.age += dt;
+  hole.pull = Math.min(Math.max(hole.age - PULL_AFTER_SECONDS, 0) / 0.8, 1);
+
+  const bodies = Object.values(actual.bodies);
+  if (bodies.every((body) => !hasPieces(body) && body.debris.length === 0)) hole.closing = true;
+
+  if (!hole.closing) {
+    hole.radius = Math.min(hole.radius + 1.8 * dt, HOLE_RADIUS);
+    return;
+  }
+  hole.radius -= 1.5 * dt;
+  if (hole.radius <= 0) {
+    actual.blackHole = null;
+    // The last damage was done now, so the loop takes its usual short wait before printing.
+    for (const body of bodies) body.damagedAt = actual.time;
+  }
+}
+
+/** Drags a planet inwards. The closer it gets, the faster it falls and circles. */
+export function fallInwards([x, y, z]: Vec3, pull: number, dt: number): Vec3 {
+  const radius = Math.hypot(x, z);
+  const closer = Math.max(radius - (PLANET_PULL * pull * dt) / Math.max(radius, 0.5), 0);
+  const angle = Math.atan2(z, x) + (6 * pull * dt) / (radius ** 2 + 1);
+  return [Math.cos(angle) * closer, y, Math.sin(angle) * closer];
+}
+
+/** Rips off the pieces that came too close, so a planet unravels from the side facing the hole. */
+function tearApart(world: World, spec: BodySpec): void {
+  const body = world.actual.bodies[spec.id];
+  const shapes = world.shapes[spec.id];
+  const torn = piecesOf(world, spec).filter(
+    (piece) => length(add(body.position, shapes[piece].centre)) < TEAR_DISTANCE,
+  );
+  breakOff(body, shapes, torn, world.actual.time, null, (centre) => {
+    const [x, , z] = unit(add(body.position, centre));
+    return [-z * 4, (Math.random() - 0.5) * 2, x * 4]; // sideways, so it joins the swirl
+  });
+}
+
+/** Numbers of the pieces that are still in place. */
+function piecesOf(world: World, spec: BodySpec): number[] {
+  const { placedAt } = world.actual.bodies[spec.id];
+  return [...placedAt.keys()].filter((piece) => placedAt[piece] !== null);
+}

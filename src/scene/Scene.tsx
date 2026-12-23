@@ -1,22 +1,25 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { PointLight } from 'three';
 import { system } from '../data/system';
-import type { Vec3 } from '../loop/pieces';
 import type { LogLine } from '../loop/syncLog';
+import type { Vec3 } from '../loop/vec';
 import { createWorld, launchMeteor, step, type World } from '../loop/world';
+import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { Meteors } from './Meteors';
 
-const CAMERA: Vec3 = [0, 4, 8.5];
-/** Below this width-to-height ratio the orbit no longer fits, so the camera steps back. */
-const ORBIT_FITS_FROM = 1.4;
+const CAMERA: Vec3 = [0, 6.2, 11];
+/** Below this width-to-height ratio the orbits no longer fit, so the camera steps back. */
+const ORBITS_FIT_FROM = 1.6;
+
+const wantsLessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function Scene() {
   // The world lives outside React's state on purpose. It changes on every frame, and React
   // should not re-render for that. Only the log is React state, because it is text on the page.
   const [world] = useState(() => createWorld(system));
   const [log, setLog] = useState(world.log);
-  const planets = system.filter((spec) => spec.orbit);
 
   return (
     <>
@@ -25,24 +28,25 @@ export default function Scene() {
         <Canvas flat dpr={[1, 2]} camera={{ position: CAMERA, fov: 40 }}>
           <ambientLight intensity={0.45} />
           <directionalLight position={[-5, 7, 6]} intensity={2.6} />
-          <pointLight position={[0, 0, 0]} intensity={1.2} decay={0} />
           <Simulation world={world} onLog={setLog} />
           <CameraRig world={world} />
+          <StarLight world={world} />
           {system.map((spec) => (
             <Body
               key={spec.id}
               world={world}
               spec={spec}
-              onHit={spec.orbit ? (direction) => launchMeteor(world, spec.id, direction) : undefined}
+              onHit={(direction) => launchMeteor(world, spec.id, direction)}
             />
           ))}
+          <BlackHole world={world} />
           <Meteors world={world} />
         </Canvas>
       </div>
 
-      {planets.map((spec) => (
+      {system.map((spec) => (
         <button key={spec.id} type="button" onClick={() => launchMeteor(world, spec.id, towardsViewer(world, spec.id))}>
-          Smash {spec.name}
+          {spec.orbit ? 'Smash' : 'Take down'} {spec.name}
         </button>
       ))}
 
@@ -67,26 +71,45 @@ function Simulation({ world, onLog }: { world: World; onLog: (log: LogLine[]) =>
   return null;
 }
 
-/** Keeps the whole orbit in view and gives the camera a short shake on impact. */
+/** Light from the star. It is as bright as the star is complete, so an outage goes dark. */
+function StarLight({ world }: { world: World }) {
+  const light = useRef<PointLight>(null);
+  const [calm] = useState(wantsLessMotion);
+
+  useFrame(() => {
+    if (!light.current) return;
+    const { bodies, supernova, blackHole } = world.actual;
+    const star = system.find((spec) => spec.orbit === null);
+    const pieces = star ? bodies[star.id].placedAt : [];
+    const complete = pieces.filter((placedAt) => placedAt !== null).length / pieces.length;
+
+    // One flash that lights the planets from the inside out. Skipped with reduced motion.
+    const flash = calm || !blackHole ? 0 : 14 * Math.exp(-blackHole.age * 5);
+    light.current.intensity = 1.2 * complete + 2 * (supernova?.progress ?? 0) ** 2 + flash;
+  });
+  return <pointLight ref={light} decay={0} />;
+}
+
+/** Keeps all orbits in view and gives the camera a short shake on impact. */
 function CameraRig({ world }: { world: World }) {
-  // No shake for people who asked their system for less motion.
-  const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [calm] = useState(wantsLessMotion);
 
   useFrame(({ camera, size }) => {
-    const back = Math.max(1, ORBIT_FITS_FROM / (size.width / size.height));
+    const back = Math.max(1, ORBITS_FIT_FROM / (size.width / size.height));
     camera.position.set(...CAMERA).multiplyScalar(back);
 
-    const age = world.actual.time - world.actual.lastImpactAt;
+    const { shock, time } = world.actual;
+    const age = time - shock.at;
     if (calm || age > 1) return;
-    const strength = 0.16 * back * Math.exp(-age * 8);
+    const strength = shock.strength * back * Math.exp(-age * 8);
     camera.position.x += Math.sin(age * 70) * strength;
     camera.position.y += Math.cos(age * 55) * strength;
   });
   return null;
 }
 
-/** For the button, which has no clicked spot: the side facing the camera, never twice the same. */
+/** For the buttons, which have no clicked spot: the side facing the camera, never twice the same. */
 function towardsViewer(world: World, bodyId: string): Vec3 {
   const body = world.actual.bodies[bodyId].position;
-  return CAMERA.map((n, i) => n - body[i] + (Math.random() - 0.5) * 7) as Vec3;
+  return CAMERA.map((n, i) => n - body[i] + (Math.random() - 0.5) * 9) as Vec3;
 }

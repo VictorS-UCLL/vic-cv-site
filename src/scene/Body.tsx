@@ -1,20 +1,22 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
+import { Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
 import type { BodySpec } from '../data/system';
-import { pieceShapes, type PieceShape, type Vec3 } from '../loop/pieces';
-import { COOLING_SECONDS, type BodyState } from '../loop/state';
-import { DEBRIS_SECONDS, type World } from '../loop/world';
+import { RINGS, type PieceShape } from '../loop/pieces';
+import { COOLING_SECONDS, type ActualState, type BodyState } from '../loop/state';
+import type { Vec3 } from '../loop/vec';
+import type { World } from '../loop/world';
 import { createHotLine, createPiece } from './wedge';
 
 /** Reserved: this orange means "being printed right now" and nothing else. */
 const HOT = '#FF6A2B';
 /** How long a new piece takes to rise to its full height. */
 const LAYING_SECONDS = 0.1;
-/** Debris shrinks away at the end of its life instead of popping out of view. */
-const SHRINK_SECONDS = 0.6;
+/** The star shines a little by itself, so its shaded side never goes dark. */
+const STAR_GLOW = 0.3;
 
 const UP = new Vector3(0, 1, 0);
+const NOTHING = new Matrix4().makeScale(0, 0, 0);
 // Scratch objects, reused for every piece so that drawing a frame allocates nothing.
 const matrix = new Matrix4();
 const part = new Matrix4();
@@ -26,93 +28,126 @@ interface Props {
   world: World;
   spec: BodySpec;
   /** Called with the direction from the centre of the body to the clicked spot. */
-  onHit?: (direction: Vec3) => void;
+  onHit: (direction: Vec3) => void;
 }
 
 /** Draws one body from the actual state. It decides nothing. */
 export function Body({ world, spec, onHit }: Props) {
   const group = useRef<Group>(null);
-  const pieces = useRef<InstancedMesh>(null);
+  // One mesh per ring, because the pieces of a ring share a shape.
+  const pieces = useRef<InstancedMesh[]>([]);
+  const chunks = useRef<InstancedMesh[]>([]);
   const hotLine = useRef<InstancedMesh>(null);
-  const debris = useRef<InstancedMesh>(null);
-  const shapes = useMemo(() => pieceShapes(spec), [spec]);
-  const piece = useMemo(() => createPiece(spec.wedges), [spec.wedges]);
+
+  const shapes = world.shapes[spec.id];
+  const perRing = shapes.length / RINGS;
+  const inPlace = useMemo(() => shapes.map((shape) => placeOf(shape, 1)), [shapes]);
+  const geometries = useMemo(
+    () => Array.from({ length: RINGS }, (_, ring) => createPiece(ring, spec.wedges)),
+    [spec.wedges],
+  );
   const line = useMemo(() => createHotLine(spec.wedges), [spec.wedges]);
-  const isStar = spec.orbit === null;
+  const plastic = useMemo(
+    () => new MeshStandardMaterial({ color: spec.colour, emissive: spec.colour, emissiveIntensity: 0, roughness: 0.85 }),
+    [spec.colour],
+  );
 
   useFrame(() => {
-    const body = world.actual.bodies[spec.id];
-    group.current?.position.set(...body.position);
-    if (pieces.current) drawPieces(pieces.current, shapes, body, world.actual.time);
-    if (hotLine.current) drawHotLine(hotLine.current, shapes, body, world.actual.time);
-    if (debris.current) drawDebris(debris.current, shapes, body);
+    const { actual } = world;
+    const body = actual.bodies[spec.id];
+    if (!group.current || !hotLine.current) return;
+
+    group.current.position.set(...body.position);
+    if (spec.orbit === null) {
+      group.current.scale.setScalar(swell(actual));
+      plastic.emissiveIntensity = STAR_GLOW + (actual.supernova?.progress ?? 0) ** 2;
+    }
+    drawPieces(pieces.current, shapes, inPlace, body, actual.time);
+    drawHotLine(hotLine.current, shapes, body, actual.time);
+    drawChunks(chunks.current, shapes, inPlace, body);
   });
 
-  function hit(event: ThreeEvent<MouseEvent>) {
+  function clicked(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
     const [x, y, z] = world.actual.bodies[spec.id].position;
-    onHit?.([event.point.x - x, event.point.y - y, event.point.z - z]);
+    onHit([event.point.x - x, event.point.y - y, event.point.z - z]);
   }
 
+  // Culling is off because Three.js measures an instanced mesh once and then trusts it.
   return (
     <>
       <group ref={group}>
-        {/* Culling is off because Three.js measures an instanced mesh once and then trusts it. */}
-        <instancedMesh ref={pieces} args={[piece, undefined, shapes.length]} frustumCulled={false}>
-          <meshStandardMaterial
-            roughness={0.85}
-            color={spec.colour}
-            emissive={isStar ? spec.colour : '#000000'}
-            emissiveIntensity={isStar ? 0.3 : 0}
+        {geometries.map((geometry, ring) => (
+          <instancedMesh
+            key={ring}
+            ref={(mesh) => void (mesh && (pieces.current[ring] = mesh))}
+            args={[geometry, plastic, perRing]}
+            frustumCulled={false}
           />
-        </instancedMesh>
+        ))}
         {/* A basic material ignores the lights, so the orange is exact on the dark side too. */}
-        <instancedMesh ref={hotLine} args={[line, undefined, shapes.length]} frustumCulled={false}>
+        <instancedMesh ref={hotLine} args={[line, undefined, perRing]} frustumCulled={false}>
           <meshBasicMaterial color={HOT} />
         </instancedMesh>
-        {onHit && (
-          // An invisible ball catches the clicks. It is easier to hit than small wedges, and
-          // it still works when half of the planet is gone.
-          <mesh
-            visible={false}
-            onClick={hit}
-            onPointerOver={() => (document.body.style.cursor = 'pointer')}
-            onPointerOut={() => (document.body.style.cursor = '')}
-          >
-            <sphereGeometry args={[spec.radius * 1.05, 24, 16]} />
-          </mesh>
-        )}
+        {/* An invisible ball catches the clicks. It is easier to hit than small pieces, and it
+            still works when half of the planet is gone. */}
+        <mesh
+          visible={false}
+          onClick={clicked}
+          onPointerOver={() => (document.body.style.cursor = 'pointer')}
+          onPointerOut={() => (document.body.style.cursor = '')}
+        >
+          <sphereGeometry args={[spec.radius * 1.05, 24, 16]} />
+        </mesh>
       </group>
-      {/* Outside the group: once a piece breaks off, it no longer travels with the planet. */}
-      <instancedMesh ref={debris} args={[piece, undefined, shapes.length]} frustumCulled={false}>
-        <meshStandardMaterial roughness={0.85} color={spec.colour} />
-      </instancedMesh>
+      {/* Outside the group: once a chunk breaks off, it no longer travels with the planet. */}
+      {geometries.map((geometry, ring) => (
+        <instancedMesh
+          key={ring}
+          ref={(mesh) => void (mesh && (chunks.current[ring] = mesh))}
+          args={[geometry, plastic, perRing]}
+          frustumCulled={false}
+        />
+      ))}
     </>
   );
 }
 
-function drawPieces(mesh: InstancedMesh, shapes: PieceShape[], body: BodyState, time: number) {
-  shapes.forEach((shape, i) => {
-    const placedAt = body.placedAt[i];
-    if (placedAt === null) {
-      mesh.setMatrixAt(i, matrix.makeScale(0, 0, 0)); // missing: draw it with no size
-      return;
-    }
-    const laid = Math.min((time - placedAt) / LAYING_SECONDS, 1);
-    position.set(0, shape.y - (shape.height / 2) * (1 - laid), 0); // grows up from its base
-    rotation.setFromAxisAngle(UP, shape.angle);
-    scale.set(shape.radius, shape.height * laid, shape.radius);
-    mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
-  });
-  mesh.instanceMatrix.needsUpdate = true;
+/** Where a piece sits in its body. `laid` runs from 0 to 1 while it rises from its base. */
+function placeOf(shape: PieceShape, laid: number, target = new Matrix4()): Matrix4 {
+  position.set(0, shape.y - (shape.height / 2) * (1 - laid), 0);
+  rotation.setFromAxisAngle(UP, shape.angle);
+  scale.set(shape.radius, shape.height * laid, shape.radius);
+  return target.compose(position, rotation, scale);
 }
 
-/** Marks the pieces that were just printed. The line gets thinner as they cool down. */
+/** Before it blows, the star swells and then falls in on itself for a moment. */
+function swell({ supernova }: ActualState): number {
+  if (!supernova) return 1;
+  const t = supernova.progress;
+  return t < 0.85 ? 1 + 0.25 * (t / 0.85) ** 2 : 1.25 - 0.75 * ((t - 0.85) / 0.15);
+}
+
+function drawPieces(meshes: InstancedMesh[], shapes: PieceShape[], inPlace: Matrix4[], body: BodyState, time: number) {
+  shapes.forEach((shape, i) => {
+    const placedAt = body.placedAt[i];
+    let place = NOTHING; // missing: draw it with no size
+    if (placedAt !== null) {
+      const laid = (time - placedAt) / LAYING_SECONDS;
+      place = laid >= 1 ? inPlace[i] : placeOf(shape, laid, matrix);
+    }
+    // Pieces are numbered ring by ring within a wedge, so every third one is in the same ring.
+    meshes[shape.ring].setMatrixAt(Math.floor(i / RINGS), place);
+  });
+  for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+}
+
+/** Marks the wall where it was just printed. The line gets thinner as it cools down. */
 function drawHotLine(mesh: InstancedMesh, shapes: PieceShape[], body: BodyState, time: number) {
   let count = 0;
   shapes.forEach((shape, i) => {
     const placedAt = body.placedAt[i];
-    if (placedAt === null) return;
+    if (placedAt === null || shape.ring !== RINGS - 1) return;
     const heat = 1 - (time - placedAt) / COOLING_SECONDS;
     if (heat <= 0) return;
 
@@ -125,24 +160,21 @@ function drawHotLine(mesh: InstancedMesh, shapes: PieceShape[], body: BodyState,
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-function drawDebris(mesh: InstancedMesh, shapes: PieceShape[], body: BodyState) {
-  mesh.count = body.debris.length;
-  body.debris.forEach((piece, i) => {
-    const shape = shapes[piece.piece];
-    const size = Math.min((DEBRIS_SECONDS - piece.age) / SHRINK_SECONDS, 1);
+function drawChunks(meshes: InstancedMesh[], shapes: PieceShape[], inPlace: Matrix4[], body: BodyState) {
+  for (const mesh of meshes) mesh.count = 0;
+  for (const chunk of body.debris) {
+    // Read from the bottom up: move the middle of the chunk to the origin so that it tumbles
+    // around itself, then turn it, shrink it and put it where it has flown to.
+    position.set(...chunk.position);
+    rotation.setFromAxisAngle(scale.set(...chunk.spinAxis), chunk.angle);
+    matrix.compose(position, rotation, scale.setScalar(chunk.size));
+    matrix.multiply(part.makeTranslation(-chunk.centre[0], -chunk.centre[1], -chunk.centre[2]));
 
-    // Read from the bottom up: shape the piece, move its middle to the origin so that it
-    // tumbles around itself, then turn it, shrink it and put it where it has flown to.
-    position.set(...piece.position);
-    rotation.setFromAxisAngle(scale.set(...piece.spinAxis), piece.angle);
-    matrix.compose(position, rotation, scale.setScalar(size));
-    matrix.multiply(part.makeTranslation(-shape.centre[0], -shape.centre[1], -shape.centre[2]));
-    position.set(0, shape.y, 0);
-    rotation.setFromAxisAngle(UP, shape.angle);
-    scale.set(shape.radius, shape.height, shape.radius);
-    matrix.multiply(part.compose(position, rotation, scale));
-
-    mesh.setMatrixAt(i, matrix);
-  });
-  mesh.instanceMatrix.needsUpdate = true;
+    // The pieces of a chunk keep their place next to each other, so they move as one lump.
+    for (const piece of chunk.pieces) {
+      const mesh = meshes[shapes[piece].ring];
+      mesh.setMatrixAt(mesh.count++, part.multiplyMatrices(matrix, inPlace[piece]));
+    }
+  }
+  for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
 }
