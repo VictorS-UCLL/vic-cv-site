@@ -15,8 +15,10 @@ import type { World } from './world';
 /** Fast while it is far away and slow at the end, so it settles instead of stopping dead. */
 const RETURN_SPEED = 1.6;
 const SLOWEST_RETURN = 0.25;
+/** Closer than this it simply coasts along, and there is nothing to do. */
+const ON_ORBIT = 1e-6;
 /** You can drag a planet this far from the star. Further out it would leave the picture. */
-const FURTHEST = 12;
+const FURTHEST = 13;
 /** A planet that was thrown softly loses this much of its speed. Higher stops it sooner. */
 const BRAKES = 4;
 
@@ -43,10 +45,14 @@ export function moveBodies(world: World, dt: number): void {
     } else {
       const coasting = subtract(orbit, orbitPosition(spec, actual.time - dt));
       body.position = add(body.position, coasting);
-      if (!body.sentTo) continue;
-      // The loop looks 20 times a second, frames come more often. Its target coasts along.
-      body.sentTo = add(body.sentTo, coasting);
-      body.position = pushClear(world, spec, stepBack(body.position, body.sentTo, dt));
+      if (distance(body.position, orbit) < ON_ORBIT) continue;
+      // The loop looks 20 times a second, frames come more often. So its target coasts along, and
+      // right after you let go of a planet there is no target yet.
+      if (body.sentTo) {
+        body.sentTo = add(body.sentTo, coasting);
+        body.position = stepBack(body.position, body.sentTo, dt);
+      }
+      body.position = pushClear(world, spec, body.position);
     }
   }
 }
