@@ -1,8 +1,8 @@
 # How it works
 
-A planet is a stack of printed layers. Smash it and a reconcile loop notices what is missing
-and prints it again. It is the same idea as Argo CD: compare what should exist with what does
-exist, then fix the difference.
+The page is an ordinary CV in static HTML. Next to it runs a small star system. A planet is a stack
+of printed layers: smash it or drag it away, and a reconcile loop notices and repairs it. It is the
+same idea as Argo CD: compare what should exist with what does exist, then fix the difference.
 
 ## The loop
 
@@ -12,11 +12,11 @@ exist, then fix the difference.
 | The cluster: what does exist | `ActualState` in `src/loop/state.ts` |
 | The controller that compares them | `reconcile()` in `src/loop/reconcile.ts` |
 | Sync waves: what comes first | `wave` in `system.ts` |
-| The kubelet, which does the actual work | `src/loop/printer.ts` |
+| The kubelet, which does the actual work | `src/loop/printer.ts` and `src/loop/drift.ts` |
 
-`reconcile(desired, actual)` runs 20 times a second. It lists the missing pieces and returns the
-next few to print, lowest layer first. It is a pure function: same input, same output, and it
-changes nothing. That makes it easy to test.
+`reconcile(desired, actual)` runs 20 times a second and returns a list of actions. There are two
+kinds: `move` a planet that is off its orbit, and `print` missing pieces, lowest layer first. It is a
+pure function: same input, same output, and it changes nothing. That makes it easy to test.
 
 **It reacts to state, not to events.** Nobody tells the loop that a smash happened. It only sees
 that pieces are missing. So a second smash halfway through a repair needs no special code.
@@ -25,8 +25,9 @@ that pieces are missing. So a second smash halfway through a repair needs no spe
 tick. The nozzle comes down, travels to the first piece, lays it, and goes on to the next. If the
 list changes, it goes to whatever is first on the new one.
 
-The log uses Argo CD's words, simplified to one status per body: `OutOfSync` (pieces missing,
-not printing) → `Progressing` (printing) → `Synced` (all in place, last ones hot) → `Healthy`.
+The log uses Argo CD's words, simplified to one status per body: `OutOfSync` (something is wrong and
+not being fixed yet) → `Progressing` (being fixed) → `Synced` (all in place, last pieces still hot) →
+`Healthy`.
 
 ## When a meteor hits a planet
 
@@ -57,36 +58,49 @@ would Argo CD rebuild the rest from Git. Here the loop survives and rebuilds the
 ## The data flow
 
 ```
-system.ts ──► reconcile() ──► print actions ──► printer ──► actual state ──► renderer
- desired          ▲                                             │
-                  └─────────────── compared again ──────────────┘
+system.ts ──► reconcile() ──► actions ──► printer, drift ──► actual state ──► renderer
+ desired          ▲                                               │
+                  └──────────────── compared again ───────────────┘
 ```
 
 - `world.ts` advances the actual state every frame and runs the loop on its fixed tick, so a
-  repair takes as long at 30 fps as at 144. `impact.ts`, `debris.ts`, `blackHole.ts` and
-  `printer.ts` are its helpers.
+  repair takes as long at 30 fps as at 144. `impact.ts`, `debris.ts`, `blackHole.ts`,
+  `printer.ts` and `drift.ts` are its helpers.
 - `src/scene/` reads the actual state and draws it. It decides nothing.
 - `src/loop/` does not import Three.js or React. The tests run without a browser.
 
-## Pieces and chunks
+## What you see
 
 Each layer is cut into wedges and rings. Pieces of the same ring share one shape, so the graphics
-card draws hundreds of them in one go (instancing). A missing piece is drawn with size zero.
+card draws hundreds of them in one go (instancing). A missing piece is drawn with size zero. When
+something breaks, `fracture()` picks random pieces as seeds and every other broken piece sticks to
+the nearest seed. Each group flies off as one lump, with small lumps near the tunnel.
 
-When something breaks, `fracture()` picks random pieces as seeds and every other broken piece
-sticks to the nearest seed. Each group flies off as one lump. Near the tunnel there are more
-seeds, so you get crumbs there and big lumps further away. Pieces deep inside are drawn darker,
-like the infill of a real print.
+There are no models or pictures. The realistic look is geometry and light: every layer has a rounded
+edge and a dark groove (`wedge.ts`), a cut shows the infill of a print (`filament.ts`), and metal and
+plastic reflect a small room with light panels that is built in code (`Lights.tsx`).
 
-## The page and the scene
+## How the page and the scene talk to each other
 
-For now `src/pages/index.astro` is a bare test page that loads the scene as one React component.
-A click on a body or a button calls `launchMeteor()`, and `aim.ts` picks the angle. The log comes back as ordinary text. React
-re-renders only when the log changes, never per frame.
+`src/pages/index.astro` turns `src/data/cv.ts` into HTML when the site is built. The page is complete
+without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. There
+are three points of contact:
+
+| On the page | What it does |
+|---|---|
+| `data-body="dotquest"` on a project | `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body |
+| class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
+| class `exploring` on `<html>` | Explore mode. CSS stretches the scene over the window. The page under it never moves, so you come back to the same spot |
+
+The other way round, the scene only gives the page text: the log and the names, which are real
+buttons. React re-renders when that text changes, never per frame. If someone's system asks for less
+motion, there is no demo, no camera flight, and the planets stand still. Smashing still works.
 
 ## Where to change things
 
+- The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
 - Add or resize a body: `src/data/system.ts`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
-- How fast repairs go: the constants at the top of `printer.ts`
+- How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
+- Where the camera stands: `src/scene/view.ts`
