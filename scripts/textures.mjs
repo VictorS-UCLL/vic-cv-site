@@ -147,6 +147,16 @@ async function mercury() {
   await save('mercury', ground, WIDTH, HEIGHT, 50);
 }
 
+async function venus() {
+  // Only clouds: nobody can see the ground of Venus from outside. Less yellow than the original.
+  const clouds = repaint(await pixels('venus/venus.jpg', 3), (r, g, b) => {
+    const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    // Much more contrast than the original too, or the clouds disappear in the light.
+    return [r, g, b].map((c) => (c + (grey - c) * 0.5 - 150) * 1.9 + 128);
+  });
+  await save('venus', clouds, WIDTH, HEIGHT, 68);
+}
+
 /** Small round pictures for the page itself, so it looks right without the 3D scene as well. */
 async function icons() {
   const size = 112;
@@ -166,7 +176,7 @@ async function icons() {
     await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 86 }).toFile(`${to}/icon-${name}.webp`);
   };
   const [w, h] = [1024, 512];
-  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['mercury', 40]]) {
+  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['mercury', 40], ['venus', 0]]) {
     const map = await sharp(`${to}/${name}.avif`).resize(w, h).raw().toBuffer();
     await draw(name, (x, y, z, lit) => {
       const u = Math.floor(((Math.atan2(x, z) / (2 * Math.PI) + 0.5 + facing / 360 + 1) % 1) * w);
@@ -189,7 +199,7 @@ async function icons() {
   });
 }
 
-const all = { sky, earth, mars, moon, mercury };
+const all = { sky, earth, mars, moon, mercury, venus };
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

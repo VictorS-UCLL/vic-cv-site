@@ -9,6 +9,7 @@ import { NOISE } from './noise';
 /** Planets with air around them: its colour, and how thick it looks. The Moon has none. */
 const AIR: Partial<Record<SurfaceName, { colour: string; strength: number }>> = {
   earth: { colour: '#7FB2FF', strength: 0.75 },
+  venus: { colour: '#E9DCC6', strength: 0.22 },
   mars: { colour: '#D9A08E', strength: 0.1 },
 };
 

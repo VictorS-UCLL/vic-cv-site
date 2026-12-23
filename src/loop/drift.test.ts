@@ -73,7 +73,7 @@ describe('dragging a planet', () => {
     holdBody(world, planet.id, [0.1, 0, 0]);
     expectNoOverlap(world);
     holdBody(world, planet.id, [50, 0, 50]);
-    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(13.1);
+    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(15.1);
   });
 
   test('a planet that comes by pushes the one you hold aside', () => {

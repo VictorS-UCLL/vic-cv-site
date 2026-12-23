@@ -17,7 +17,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 
 /** Where the main light stands. */
-const SUN: [number, number, number] = [-9.5, 7.5, 4.5];
+const SUN: [number, number, number] = [-13.3, 10.5, 6.3];
 export const SUN_DIRECTION = new Vector3(...SUN).normalize();
 
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
@@ -76,12 +76,12 @@ function MainLight({ world }: { world: World }) {
       color="#FFFAF4"
       castShadow
       shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-11}
-      shadow-camera-right={11}
-      shadow-camera-top={11}
-      shadow-camera-bottom={-11}
+      shadow-camera-left={-13.5}
+      shadow-camera-right={13.5}
+      shadow-camera-top={13.5}
+      shadow-camera-bottom={-13.5}
       shadow-camera-near={1}
-      shadow-camera-far={26}
+      shadow-camera-far={33}
       shadow-radius={3}
       shadow-normalBias={0.05}
     />

@@ -2,7 +2,7 @@
 // Nothing in the running scene may change it. To add a body, add an entry.
 
 /** What a body looks like from the outside. See src/scene/surface.ts. */
-export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon' | 'mercury';
+export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon' | 'mercury' | 'venus';
 
 export interface BodySpec {
   id: string;
@@ -67,6 +67,17 @@ export const system: BodySpec[] = [
     surface: 'moon', // the project is about fire safety on a Moon base
     colour: '#77757A',
     orbit: { radius: 9.65, periodSeconds: 190, startAngle: 5.6 },
+  },
+  {
+    id: 'ai-applications',
+    name: 'AI Applications',
+    wave: 1,
+    radius: 0.75,
+    layers: 21,
+    wedges: 21,
+    surface: 'venus', // always hidden behind clouds, like this project behind its NDA
+    colour: '#7D6B52',
+    orbit: { radius: 11.9, periodSeconds: 240, startAngle: 3.9 },
   },
   {
     id: 'junior-workplace',

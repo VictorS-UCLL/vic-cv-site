@@ -128,6 +128,26 @@ export const cv = {
       ],
     },
     {
+      // Under NDA. Nothing about the company, its field, the system or its results belongs here.
+      bodyId: 'ai-applications',
+      name: 'AI Applications',
+      when: 'Oct 2026 – Dec 2026',
+      summary: 'An AI project for a real company, built by a team of five. Under NDA.',
+      details:
+        "That's why its planet is Venus: always there, always behind clouds. The company, the problem and the results stay secret, but not what I learned to work with.",
+      story: [
+        "A team project in UCLL's AI Applications course, for an external company. I signed a confidentiality agreement, so this page leaves out who the company is, what it asked for, what we built and how well it worked.",
+        'What I can share is what I worked with:',
+        [
+          'Computer vision in Python, with PyTorch and open-source models',
+          'Labelling data, training models, and testing them on data they had never seen',
+          'Experiments that somebody else can repeat, with fixed configurations',
+          'A shared codebase with pull requests, and automated tests on each of them with GitHub Actions',
+        ],
+        'Part of the code was written with AI assistance, which the course allowed.',
+      ],
+    },
+    {
       bodyId: 'junior-workplace',
       name: 'Junior Workplace',
       when: 'Sep 2025 – Jan 2026',

@@ -10,7 +10,7 @@ import type { World } from './world';
 const CHARGE_SECONDS = 1.3; // the star swells and trembles before it goes
 const HOLE_RADIUS = 0.75;
 const PULL_AFTER_SECONDS = 0.9; // let the explosion spread before everything is dragged back
-const PLANET_PULL = 11;
+const PLANET_PULL = 17;
 const TEAR_DISTANCE = 1.7; // closer than this, pieces are ripped off a planet
 
 export function startSupernova(world: World): void {
@@ -73,7 +73,7 @@ function growOrClose(world: World, hole: BlackHole, dt: number): void {
 export function fallInwards([x, y, z]: Vec3, pull: number, dt: number): Vec3 {
   const radius = Math.hypot(x, z);
   const closer = Math.max(radius - (PLANET_PULL * pull * dt) / Math.max(radius, 0.5), 0);
-  const angle = Math.atan2(z, x) + (16 * pull * dt) / (radius ** 2 + 1);
+  const angle = Math.atan2(z, x) + (25 * pull * dt) / (radius ** 2 + 1);
   return [Math.cos(angle) * closer, y, Math.sin(angle) * closer];
 }
 
