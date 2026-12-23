@@ -21,10 +21,10 @@ const SUN: [number, number, number] = [-15.9, 12.5, 7.5];
 export const SUN_DIRECTION = new Vector3(...SUN).normalize();
 
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
-export function Lights({ world }: { world: World }) {
+export function Lights({ world, onReady }: { world: World; onReady: () => void }) {
   return (
     <>
-      <Studio />
+      <Studio onReady={onReady} />
       <MainLight world={world} />
       <StarLight world={world} />
     </>
@@ -103,8 +103,10 @@ const PANELS: [position: [number, number, number], width: number, height: number
  * Something for the metal of the nozzle to reflect. Three.js looks around once from the middle of a
  * small room with light panels, and uses what it saw as the surroundings of every body.
  * This replaces the photo of a studio that is normally used for this.
+ *
+ * It calls `onReady` once the graphics card can draw everything.
  */
-function Studio() {
+function Studio({ onReady }: { onReady: () => void }) {
   const { gl, scene, camera } = useThree();
 
   useEffect(() => {
@@ -127,8 +129,20 @@ function Studio() {
     // Prepares every material now, also of things that are still hidden, like the nozzle and the
     // black hole. Otherwise the picture stutters the first time one of them appears.
     gl.compile(scene, camera);
-    return () => surroundings.dispose();
-  }, [gl, scene, camera]);
+    // That takes a few seconds the first time. The graphics card does it in the background, but only
+    // as long as nothing is drawn: then the whole page would stand still until it is done.
+    let timer: ReturnType<typeof setTimeout>;
+    const programs = gl.info.programs as unknown as { isReady(): boolean }[]; // the types don't know it
+    const look = () => {
+      if (programs.every((program) => program.isReady())) onReady();
+      else timer = setTimeout(look, 50);
+    };
+    look();
+    return () => {
+      clearTimeout(timer);
+      surroundings.dispose();
+    };
+  }, [gl, scene, camera, onReady]);
 
   return null;
 }

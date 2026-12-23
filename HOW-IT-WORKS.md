@@ -128,7 +128,9 @@ of the sky its light really came, and shows that part.
 ## How the page and the scene talk to each other
 
 `src/pages/index.astro` turns `src/data/cv.ts` into HTML when the site is built. The page is complete
-without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. There are three points of contact:
+without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. On a first visit the graphics card
+then needs a few seconds to prepare. It does that in the background (`Studio` in `Lights.tsx`), and the
+scene stays hidden until it is done, so you can read and scroll. There are three points of contact:
 
 | On the page | What it does |
 |---|---|

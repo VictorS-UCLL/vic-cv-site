@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { use, useRef, useState, type KeyboardEvent } from 'react';
+import { use, useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { NeutralToneMapping, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
@@ -51,6 +51,8 @@ export default function Scene() {
   const names = useRef<Record<string, HTMLButtonElement | null>>({});
   const viewer = useRef<Camera>(null);
   const onScreen = useOnScreen(stage);
+  const [ready, setReady] = useState(false);
+  const isReady = useCallback(() => setReady(true), []);
   const project = useProjectInView();
   const [exploring, setExploring] = useExploreMode();
   /** True when a name was held down by a finger. That can still end in a click. */
@@ -96,7 +98,7 @@ export default function Scene() {
   return (
     // Holding a finger down would open a menu on some phones.
     <div
-      className="stage"
+      className={ready ? 'stage ready' : 'stage'}
       ref={stage}
       onContextMenu={(event) => (event.nativeEvent as PointerEvent).pointerType === 'touch' && event.preventDefault()}
     >
@@ -104,7 +106,7 @@ export default function Scene() {
         {/* Nothing is drawn while the scene is scrolled out of view. A browser already stops
             drawing in a hidden tab by itself. */}
         <Canvas
-          frameloop={onScreen ? 'always' : 'never'}
+          frameloop={onScreen && ready ? 'always' : 'never'}
           shadows="percentage"
           dpr={[1, 2]}
           // `manual`: CameraRig decides which part of the picture the planets go in.
@@ -116,7 +118,7 @@ export default function Scene() {
         >
           <Simulation world={world} onChange={setStatuses} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
-          <Lights world={world} />
+          <Lights world={world} onReady={isReady} />
           <Sky world={world} sky={textures.sky} />
           <Corona world={world} calm={calm} />
           {system.map((spec) => (

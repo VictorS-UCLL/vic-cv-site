@@ -337,6 +337,10 @@ footer a {
   display: flex;
   flex-direction: column;
   height: 100%;
+  visibility: hidden; /* until the graphics card is ready */
+}
+.stage.ready {
+  visibility: visible;
   animation: appear 1.2s;
 }
 @keyframes appear {
