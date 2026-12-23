@@ -5,7 +5,7 @@ import { system, type BodySpec, type SurfaceName } from '../data/system';
 import { isStanding } from '../loop/state';
 import type { World } from '../loop/world';
 import { SUN_DIRECTION } from './Lights';
-import { NOISE } from './noise';
+import { NOISE, noiseUniforms } from './noise';
 
 /** Planets with air around them: its colour, and how thick it looks. The Moon has none. */
 const AIR: Partial<Record<SurfaceName, { colour: string; strength: number }>> = {
@@ -116,7 +116,7 @@ export function Corona({ world, calm }: { world: World; calm: boolean }) {
       new ShaderMaterial({
         vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: CORONA,
-        uniforms: { strength: { value: 0 }, time: { value: 0 } },
+        uniforms: { ...noiseUniforms, strength: { value: 0 }, time: { value: 0 } },
         blending: AdditiveBlending,
         transparent: true,
         depthWrite: false,

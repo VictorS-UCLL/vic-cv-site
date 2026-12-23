@@ -11,7 +11,7 @@
 
 import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Texture } from 'three';
 import type { BodySpec, SurfaceName } from '../data/system';
-import { NOISE } from './noise';
+import { NOISE, noiseUniforms } from './noise';
 import type { TextureName, Textures } from './textures';
 
 /** Reserved: this orange means "being printed right now" and nothing else. */
@@ -207,6 +207,9 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
   vec3 cityLights = vec3(0.0);
   float roughnessFactor = 0.96;
 
+  #ifdef WHOLE
+    ${paint}
+  #else
   if (isSkin > 0.5) {
     ${paint}
     totalEmissiveRadiance += hotColour * heat * 2.4;
@@ -237,6 +240,7 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
     totalEmissiveRadiance += vec3(1.0, 0.04, 0.018) * molten * hotRock;
     totalEmissiveRadiance += hotColour * heat * smoothstep(0.88, 1.0, reach) * 1.4;
   }
+  #endif
 `;
 
 const NIGHT = /* glsl */ `
@@ -255,6 +259,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
   const map = (name?: TextureName): Texture | null => (name ? textures[name] : null);
   // The shader reads these on every frame, so changing a value here changes the picture.
   const uniforms = {
+    ...noiseUniforms,
     bodyRadius: { value: spec.radius },
     layerHeight: { value: (2 * spec.radius) / spec.layers },
     globe: { value: new Matrix3() },
@@ -276,7 +281,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
 
   const material = new MeshStandardMaterial();
   material.customProgramCacheKey = () => look.paint; // one shader for all surfaces that are painted alike
-  material.onBeforeCompile = (shader) => {
+  const build: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     let vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}\n${SHARED}`);
     vertex = insert(vertex, 'beginnormal_vertex', PLACE_NORMAL);
@@ -288,6 +293,15 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     fragment = insert(fragment, 'normal_fragment_maps', 'normal = normalize(toView * facing);');
     shader.fragmentShader = insert(fragment, 'aomap_fragment', NIGHT);
   };
+
+  material.onBeforeCompile = build;
+
+  // The same without the rock inside, for a planet that is whole. The rock is most of the work when
+  // the graphics card prepares this, and on a whole planet nobody would ever see it.
+  const whole = new MeshStandardMaterial();
+  whole.defines = { ...whole.defines, WHOLE: '' };
+  whole.customProgramCacheKey = material.customProgramCacheKey;
+  whole.onBeforeCompile = build;
 
   // Shadows are drawn by a simpler shader, which has to bend the pieces in the same way.
   const shadow = new MeshDepthMaterial();
@@ -301,6 +315,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
   const spin = new Matrix4();
   return {
     material,
+    whole,
     shadow,
     uniforms,
     /** Turns the map around the axis of the planet. `days` counts how often it went round. */

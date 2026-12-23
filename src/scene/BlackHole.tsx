@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { AdditiveBlending, DoubleSide, ShaderMaterial, Vector3, type Group, type Mesh, type Texture } from 'three';
 import type { World } from '../loop/world';
-import { NOISE } from './noise';
+import { NOISE, noiseUniforms } from './noise';
 import { SKY_AT, skyUniforms } from './Sky';
 
 const SHOCKWAVE_SECONDS = 1.1;
@@ -120,7 +120,7 @@ export function BlackHole({ world, sky }: { world: World; sky: Texture }) {
   const discGas = useMemo(() => seeThrough(GAS, { age: { value: 0 }, isHalo: { value: 0 } }), []);
   const haloGas = useMemo(() => seeThrough(GAS, { age: { value: 0 }, isHalo: { value: 1 } }), []);
   const shellGas = useMemo(() => {
-    const gas = seeThrough(SHELL, { strength: { value: 0 } });
+    const gas = seeThrough(SHELL, { ...noiseUniforms, strength: { value: 0 } });
     gas.blending = AdditiveBlending;
     return gas;
   }, []);
