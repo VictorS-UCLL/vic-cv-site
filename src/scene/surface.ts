@@ -169,6 +169,7 @@ const PLACE = /* glsl */ `
 `;
 
 const TOOLS = /* glsl */ `
+  uniform float faded; // 1 is gone, see Focus.tsx
   uniform float bodyRadius;
   uniform float layerHeight;
   uniform mat3 globe; // turns a direction in the planet into a direction on its map
@@ -197,6 +198,9 @@ const TOOLS = /* glsl */ `
 `;
 
 const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
+  // Fades by leaving out more and more pixels, in a fine pattern. Real transparency would have to be
+  // drawn from back to front, and then you would see the far side of the planet through it.
+  if (fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.0058)))) < faded) discard;
   vec3 outwards = normalize(atRest);
   vec3 onGlobe = globe * outwards;
   vec3 east = normalize(vec3(onGlobe.z, 0.0001, -onGlobe.x)) * globe;
@@ -277,6 +281,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     /** How bright the star burns. */
     burning: { value: 1 },
     time: { value: 0 },
+    faded: { value: 0 },
   };
 
   const material = new MeshStandardMaterial();

@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Quaternion, Vector3, type Group, type Mesh } from 'three';
 import type { BodySpec } from '../data/system';
 import type { World } from '../loop/world';
+import type { Faded } from './Focus';
 import { filament, materials, parts } from './hotend';
 import { wantsLessMotion } from './motion';
 
@@ -29,7 +30,7 @@ const BRASS = 0.05;
  * block, and leaves through the brass tip. Its position comes from the actual state, so the
  * pieces really are laid where you see the tip.
  */
-export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
+export function Nozzle({ world, spec, faded }: { world: World; spec: BodySpec; faded: RefObject<Faded> }) {
   const group = useRef<Group>(null);
   const fan = useRef<Group>(null);
   const bead = useRef<Mesh>(null);
@@ -43,7 +44,7 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
     const [x, y, z] = printer.tip;
     // Slow at both ends, so it settles on the print instead of bumping into it.
     const down = printer.lowered ** 2 * (3 - 2 * printer.lowered);
-    group.current.visible = down > 0;
+    group.current.visible = down > 0 && !faded.current[spec.id];
     if (down === 0) return void (wasUp.current = true);
     // It prints from straight above. But over a hole in a planet there is more planet, so for a
     // repair it comes from the side, square to the ground.

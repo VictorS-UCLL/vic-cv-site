@@ -13,6 +13,7 @@ import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
+import { Focus, type Faded } from './Focus';
 import { Help, Mood } from './Help';
 import { Labels } from './Labels';
 import { Lights } from './Lights';
@@ -50,6 +51,7 @@ export default function Scene() {
   const region = useRef<Region>({ left: 0, top: 0, width: 1, height: 1 });
   const names = useRef<Record<string, HTMLButtonElement | null>>({});
   const viewer = useRef<Camera>(null);
+  const faded = useRef<Faded>({});
   const onScreen = useOnScreen(stage);
   const [ready, setReady] = useState(false);
   const isReady = useCallback(() => setReady(true), []);
@@ -118,8 +120,9 @@ export default function Scene() {
         >
           <Simulation world={world} onChange={setStatuses} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
+          <Focus world={world} lookAt={lookAt} faded={faded} />
           <Lights world={world} onReady={isReady} />
-          <Sky world={world} sky={textures.sky} />
+          <Sky world={world} sky={textures.sky} faded={faded} />
           <Corona world={world} calm={calm} />
           {system.map((spec) => (
             <Body
@@ -127,24 +130,25 @@ export default function Scene() {
               world={world}
               spec={spec}
               textures={textures}
+              faded={faded}
               canDrag={exploring}
               onPick={() => pick(spec)}
               onHit={(spot, view) => launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius))}
             />
           ))}
           {system.map((spec) => (
-            <Air key={spec.id} world={world} spec={spec} />
+            <Air key={spec.id} world={world} spec={spec} faded={faded} />
           ))}
           {/* Only the star and the planets have a nozzle. A moon is printed too, but without one. */}
           {system
             .filter(({ moonOf }) => !moonOf)
             .map((spec) => (
-              <Nozzle key={spec.id} world={world} spec={spec} />
+              <Nozzle key={spec.id} world={world} spec={spec} faded={faded} />
             ))}
           <Crumbs world={world} />
           <BlackHole world={world} sky={textures.sky} />
           <Meteors world={world} rock={textures.moon} />
-          <Labels world={world} buttons={names} region={region} lookAt={lookAt} />
+          <Labels world={world} buttons={names} region={region} lookAt={lookAt} faded={faded} />
           <Opening />
         </Canvas>
       </div>

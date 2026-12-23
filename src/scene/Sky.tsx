@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import {
   AdditiveBlending,
   BackSide,
@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { system, type BodySpec } from '../data/system';
 import type { World } from '../loop/world';
+import type { Faded } from './Focus';
 
 // How the photo of the sky is held up behind the planets. The camera always looks down at them,
 // so the bright middle of the Milky Way hangs below the horizon, and leans over.
@@ -90,7 +91,7 @@ const STARS = {
 };
 
 /** Everything that is far away: the Milky Way, stars, and the orbits as thin lines. */
-export function Sky({ world, sky }: { world: World; sky: Texture }) {
+export function Sky({ world, sky, faded }: { world: World; sky: Texture; faded: RefObject<Faded> }) {
   const dome = useRef<Mesh>(null);
   const milkyWay = useMemo(
     () => new ShaderMaterial({ ...SKY, uniforms: skyUniforms(sky), side: BackSide, depthWrite: false, depthTest: false }),
@@ -119,7 +120,7 @@ export function Sky({ world, sky }: { world: World; sky: Texture }) {
         (spec) =>
           spec.orbit &&
           !spec.moonOf && (
-            <Orbit key={spec.id} world={world} spec={spec} radius={spec.orbit.radius} circle={circle} />
+            <Orbit key={spec.id} world={world} spec={spec} radius={spec.orbit.radius} circle={circle} faded={faded} />
           ),
       )}
     </>
@@ -147,13 +148,25 @@ const LINE = {
   `,
 };
 
+interface OrbitProps {
+  world: World;
+  spec: BodySpec;
+  radius: number;
+  circle: BufferGeometry;
+  faded: RefObject<Faded>;
+}
+
 /** The path of a planet: a thin circle with a gap where the planet is. */
-function Orbit({ world, spec, radius, circle }: { world: World; spec: BodySpec; radius: number; circle: BufferGeometry }) {
+function Orbit({ world, spec, radius, circle, faded }: OrbitProps) {
   const line = useMemo(() => {
     const uniforms = { planet: { value: new Vector3() }, radius: { value: spec.radius } };
     return new ShaderMaterial({ ...LINE, uniforms, transparent: true, depthWrite: false });
   }, [spec.radius]);
-  useFrame(() => void line.uniforms.planet.value.set(...world.actual.bodies[spec.id].position));
+  useFrame(() => {
+    line.uniforms.planet.value.set(...world.actual.bodies[spec.id].position);
+    // No planet, no gap in the line.
+    line.uniforms.radius.value = spec.radius * Math.max(1 - (faded.current[spec.id] ?? 0), 0.001);
+  });
   return <lineLoop geometry={circle} material={line} scale={radius} />;
 }
 

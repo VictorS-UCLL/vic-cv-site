@@ -23,12 +23,35 @@ export function tellProgress(step: keyof typeof STEPS, share: number): void {
 }
 export const tellOpened = (detail: Opened) => dispatchEvent(new CustomEvent('scene-opened', { detail }));
 
-/** The body of the project that is in the middle of the window, or null between projects. */
+/**
+ * The body of the project that is in the middle of the window. In the gap between two projects that is
+ * still the last one, so the camera goes straight on to the next. Null above and below all of them.
+ */
 export function useProjectInView(): string | null {
   const [bodyId, setBodyId] = useState<string | null>(null);
 
   useEffect(() => {
     const inView = new Set<string>();
+    const projects = [...document.querySelectorAll<HTMLElement>('[data-body]')];
+    const isBetween = () => {
+      const [first, last] = [projects[0], projects.at(-1)!].map((project) => project.getBoundingClientRect());
+      return first.top < innerHeight / 2 && last.bottom > innerHeight / 2;
+    };
+    /** On the way to a project that was clicked. The ones it passes don't count. */
+    let goingTo: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      if (!goingTo) setBodyId((before) => [...inView].at(-1) ?? (isBetween() ? before : null));
+    };
+    const arrived = () => {
+      clearTimeout(goingTo);
+      goingTo = undefined;
+      update();
+    };
+    const go = (event: Event) => {
+      clearTimeout(goingTo);
+      goingTo = setTimeout(arrived, 2000); // in case it was there already, and nothing scrolls
+      setBodyId((event as CustomEvent<string>).detail);
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
@@ -36,12 +59,19 @@ export function useProjectInView(): string | null {
           if (isIntersecting) inView.add(id);
           else inView.delete(id);
         }
-        setBodyId([...inView].at(-1) ?? null);
+        update();
       },
       { rootMargin: '-45% 0px -45% 0px' }, // only a narrow band in the middle counts
     );
-    for (const project of document.querySelectorAll('[data-body]')) observer.observe(project);
-    return () => observer.disconnect();
+    for (const project of projects) observer.observe(project);
+    addEventListener('go-to-project', go);
+    addEventListener('scrollend', arrived);
+    return () => {
+      observer.disconnect();
+      removeEventListener('go-to-project', go);
+      removeEventListener('scrollend', arrived);
+      clearTimeout(goingTo);
+    };
   }, []);
 
   return bodyId;
@@ -51,6 +81,7 @@ export function useProjectInView(): string | null {
 export function goToProject(bodyId: string): void {
   const project = document.querySelector<HTMLElement>(`[data-body="${bodyId}"]`);
   if (!project) return;
+  dispatchEvent(new CustomEvent('go-to-project', { detail: bodyId }));
   project.scrollIntoView({ block: 'center' }); // smooth or not is up to page.css
   project.tabIndex = -1; // makes it possible to put the keyboard on it
   project.focus({ preventScroll: true });

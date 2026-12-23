@@ -134,10 +134,11 @@ done.
 
 On a first visit you see a loading screen in the meantime (`Loader.astro`): vicLab is printed, and flies to
 its place. It shows the real progress, never takes longer than 6 seconds, and you can skip it. Without
-JavaScript or 3D it is never there. There are four points of contact:
+JavaScript or 3D it is never there. There are five points of contact:
 
 | On the page | What it does |
 |---|---|
+| the order of the projects | From the star outwards, like the planets, so scrolling is one journey (`order.test.ts`) |
 | `data-body="dotquest"` on a project | Works both ways. `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body. Click a body, and `goToProject` scrolls the page to its project |
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
 | events `scene-progress` and `scene-opened` | For the loading screen: how far the scene is, and where the star is in the first picture |
@@ -146,6 +147,10 @@ JavaScript or 3D it is never there. There are four points of contact:
 The other way round, the scene only gives the page text: the names, which are real buttons, and the
 status under them. React re-renders when that text changes, never per frame. If someone's system asks
 for less motion, there is no camera flight, and the planets stand still. Smashing still works.
+
+**The camera** never flies in a straight line, because the star could be in the way. It keeps a distance
+from the star and a direction, and changes those, so every trip is a piece of a spiral (`fly` in
+`view.ts`). While you look at one planet, others that get between its moons fade away (`Focus.tsx`).
 
 ## Where to change things
 

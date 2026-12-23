@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { system } from '../data/system';
 import { orbitPosition } from '../loop/state';
-import { cross, distance, dot, scale, subtract, unit, add, type Vec3 } from '../loop/vec';
-import { closeUp, FIELD_OF_VIEW, overview, type View } from './view';
+import { add, cross, distance, dot, length, scale, subtract, unit, type Vec3 } from '../loop/vec';
+import { closeUp, FIELD_OF_VIEW, FLY_SPEED, flightTo, fly, overview, viewOf, type View } from './view';
 
 const star = system.find((spec) => spec.orbit === null)!;
 const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
@@ -51,5 +51,36 @@ describe.each([0.6, 0.9, 1.2, 1.5, 2.2])('in a scene that is %s times as wide as
         expect(distance(add(view.from, scale(direction, along)), [0, 0, 0])).toBeGreaterThan(star.radius);
       }
     }
+  });
+});
+
+describe('the way from one planet to the next', () => {
+  const stops = [star, ...planets];
+  // At a few different moments, because the planets can be anywhere around the star.
+  const trips = stops.slice(1).flatMap((spec, i) => [0, 17, 31, 48, 77].map((time) => ({ from: stops[i], to: spec, time })));
+
+  test.each(trips)('$from.name to $to.name at $time s goes outwards, around the star', ({ from, to, time }) => {
+    const wideness = 1.2;
+    const goal = flightTo(closeUp(to, orbitPosition(to, time), wideness));
+    let now = flightTo(closeUp(from, orbitPosition(from, time), wideness));
+    let ahead = now;
+    let furthest = 0;
+    const steps: number[] = [];
+    for (let frame = 0; frame < 6 * 60; frame++) {
+      const part = 1 - Math.exp(-FLY_SPEED / 60);
+      ahead = fly(ahead, goal, part);
+      const next = fly(now, ahead, part);
+      steps.push(distance(viewOf(next).from, viewOf(now).from));
+      now = next;
+      expect(now.distance).toBeGreaterThanOrEqual(furthest - 1e-6); // never back inwards
+      furthest = now.distance;
+      expect(length(viewOf(now).from)).toBeGreaterThan(star.radius + 1);
+    }
+    const fastest = Math.max(...steps);
+    expect(fastest).toBeLessThan(0.75); // it never jumps
+    expect(steps[0]).toBeLessThan(0.25 * fastest); // and it starts slowly
+    const end = viewOf(now);
+    expect(distance(end.at, orbitPosition(to, time))).toBeLessThan(0.02);
+    expect(distance(end.from, closeUp(to, orbitPosition(to, time), wideness).from)).toBeLessThan(0.05);
   });
 });

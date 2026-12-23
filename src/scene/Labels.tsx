@@ -6,6 +6,7 @@ import { isLost } from '../loop/blackHole';
 import { hasPieces } from '../loop/state';
 import type { World } from '../loop/world';
 import type { Region } from './CameraRig';
+import type { Faded } from './Focus';
 import { namesThatFit, type Disc, type Name } from './names';
 import { FIELD_OF_VIEW } from './view';
 
@@ -34,6 +35,8 @@ interface Props {
   region: RefObject<Region>;
   /** The planet that you see up close. Only its moons have names. */
   lookAt: string | null;
+  /** A planet that fades away takes its name with it. */
+  faded: RefObject<Faded>;
 }
 
 /**
@@ -44,7 +47,7 @@ interface Props {
  * The name of a moon circles along with it, always on the outside: under the moon at the bottom of
  * its orbit, next to it at the sides and above it at the top. So it never covers the planet.
  */
-export function Labels({ world, buttons, region, lookAt }: Props) {
+export function Labels({ world, buttons, region, lookAt, faded }: Props) {
   /** How far each name that is shown has moved aside. */
   const asides = useRef(new Map<string, number>());
   /** How far under the middle of its planet each name is. */
@@ -76,7 +79,8 @@ export function Labels({ world, buttons, region, lookAt }: Props) {
       middles.set(id, middle);
       const isTiny = moonOf !== undefined && (moonOf !== lookAt || radius * pixels < MOON_PIXELS);
       button.toggleAttribute('data-tiny', isTiny);
-      if (middle.isInFront && hasPieces(body) && !isTiny) discs.push({ id, x: middle.x, y: middle.y, radius: radius * pixels });
+      const isFaded = (faded.current[id] ?? 0) > 0.3;
+      if (middle.isInFront && hasPieces(body) && !isTiny && !isFaded) discs.push({ id, x: middle.x, y: middle.y, radius: radius * pixels });
 
       let under = middle;
       if (moonOf) {
@@ -103,7 +107,7 @@ export function Labels({ world, buttons, region, lookAt }: Props) {
       const lost = isLost(world, spec);
       button.toggleAttribute('data-lost', lost);
       places.set(id, { x: under.x, y });
-      if (lost || isTiny || !under.isInFront || Math.abs(y - under.y) > LINE_HEIGHT) continue;
+      if (lost || isTiny || isFaded || !under.isInFront || Math.abs(y - under.y) > LINE_HEIGHT) continue;
       const hasStatus = world.statuses[id] !== 'Healthy';
       // The button is a bit larger than its text, see .name in page.css.
       names.push({ id, x: under.x, y: y + 5, width: button.offsetWidth - 18, height: hasStatus ? LABEL_HEIGHT : LINE_HEIGHT, away });

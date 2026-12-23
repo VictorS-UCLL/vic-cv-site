@@ -1,5 +1,5 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type Mesh } from 'three';
 import type { BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
@@ -10,6 +10,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { createPiece } from './piece';
 import { createSurface } from './surface';
+import type { Faded } from './Focus';
 import type { Textures } from './textures';
 import { distanceOutOfSight, Hand, isHard } from './throwing';
 import { isShot, whenHeld } from './trigger';
@@ -41,6 +42,7 @@ interface Props {
   world: World;
   spec: BodySpec;
   textures: Textures;
+  faded: RefObject<Faded>;
   /** In Explore mode a planet can be dragged off its orbit. */
   canDrag: boolean;
   /** A simple click. */
@@ -50,7 +52,7 @@ interface Props {
 }
 
 /** Draws one body from the actual state. It decides nothing. */
-export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
+export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: Props) {
   const group = useRef<Group>(null);
   const whole = useRef<Mesh>(null);
   // One mesh per ring, because the pieces of a ring share a shape.
@@ -87,8 +89,15 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
       body.debris.length === 0 &&
       body.placedAt.every((placedAt) => placedAt !== null && actual.time - placedAt > COOLING_SECONDS);
     const showPieces = !isWhole || actual.time < WARM_UP_SECONDS;
+    const fading = faded.current[spec.id] ?? 0;
+    uniforms.faded.value = fading;
+    group.current.visible = fading < 1;
     whole.current.visible = isWhole;
-    for (const mesh of meshes.current) mesh.visible = showPieces;
+    whole.current.castShadow = fading < 0.5;
+    for (const mesh of meshes.current) {
+      mesh.visible = showPieces && fading < 1;
+      mesh.castShadow = fading < 0.5;
+    }
 
     // The planet turns around its axis. While it is in pieces it doesn't: every piece has to
     // keep its own part of the map.
@@ -109,7 +118,11 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
     if (showPieces) drawPieces(meshes.current, shapes, body, group.current, actual.time);
   });
 
+  /** Three.js also finds things that are invisible, so a faded planet has to let clicks through. */
+  const isThere = () => (faded.current[spec.id] ?? 0) < 0.5;
+
   function clicked(event: ThreeEvent<MouseEvent>) {
+    if (!isThere()) return;
     event.stopPropagation();
     if (event.delta > CLICK_PLAY || wasHeld.current) return; // that was a drag, or a shot already
     if (isShot(event.nativeEvent)) shoot(event);
@@ -123,6 +136,7 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
   }
 
   function pressed(event: ThreeEvent<PointerEvent>) {
+    if (!isThere()) return;
     event.stopPropagation();
     wasHeld.current = false;
     if (event.nativeEvent.pointerType === 'touch') {
@@ -183,7 +197,7 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
           onPointerMove={dragged}
           onPointerUp={letGo}
           onLostPointerCapture={letGo}
-          onPointerOver={() => (document.body.style.cursor = 'pointer')}
+          onPointerOver={() => isThere() && (document.body.style.cursor = 'pointer')}
           onPointerOut={() => (document.body.style.cursor = '')}
         >
           <sphereGeometry args={[spec.radius * (spec.moonOf ? 1.6 : 1), 48, 32]} />

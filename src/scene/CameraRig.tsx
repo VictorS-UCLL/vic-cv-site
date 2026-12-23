@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, useState, type RefObject } from 'react';
-import { PerspectiveCamera, Vector3, type Camera } from 'three';
+import { PerspectiveCamera, type Camera } from 'three';
 import { system } from '../data/system';
+import { distance } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
-import { closeUp, overview } from './view';
+import { closeUp, FLY_SPEED, flightTo, fly, overview, viewOf, type Flight } from './view';
 
-/** Higher turns the camera faster. */
-const TURN_SPEED = 2.4;
+/** How fast it fills the window when Explore mode opens, and lets go of it again. */
+const GROW_SPEED = 2.4;
 
 /** A part of the canvas, in pixels. */
 export interface Region {
@@ -32,15 +33,16 @@ interface Props {
 /** Turns the camera to the project you are reading about, and shakes it on impact. */
 export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
   const [calm] = useState(wantsLessMotion);
-  const eased = useRef<{ from: Vector3; at: Vector3 }>(null);
-  const goal = useRef({ from: new Vector3(), at: new Vector3() }).current;
+  /** Where the camera is, and a point ahead of it that it follows. */
+  const flight = useRef<{ now: Flight; ahead: Flight }>(null);
 
   useFrame(({ camera, size }, elapsed) => {
     if (!frame.current || !(camera instanceof PerspectiveCamera)) return;
-    const part = calm ? 1 : 1 - Math.exp(-TURN_SPEED * Math.min(elapsed, 0.1));
+    const partOf = (speed: number) => (calm ? 1 : 1 - Math.exp(-speed * Math.min(elapsed, 0.1)));
+    const part = partOf(GROW_SPEED);
 
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = frame.current;
-    const isFirst = eased.current === null;
+    const isFirst = flight.current === null;
     const now = region.current;
     now.left += (offsetLeft - now.left) * (isFirst ? 1 : part);
     now.top += (offsetTop - now.top) * (isFirst ? 1 : part);
@@ -52,24 +54,23 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
     camera.setViewOffset(now.width, now.height, -now.left, -now.top, size.width, size.height);
 
     const spec = system.find(({ id }) => id === lookAt);
-    const view = spec ? closeUp(spec, world.actual.bodies[spec.id].position, wideness) : overview(wideness);
-    goal.from.set(...view.from);
-    goal.at.set(...view.at);
+    const goal = flightTo(spec ? closeUp(spec, world.actual.bodies[spec.id].position, wideness) : overview(wideness));
 
-    // Goes a part of the way that is left on every frame: quick at first, then settling down.
-    // It follows a moving planet and copes with a change of plan halfway, without any timeline.
-    eased.current ??= { from: goal.from.clone(), at: goal.at.clone() };
-    const { from, at } = eased.current;
-    from.lerp(goal.from, part);
-    at.lerp(goal.at, part);
+    // Goes a part of the way that is left on every frame. It follows a moving planet and copes with a
+    // change of plan halfway, without any timeline. That alone would start with a jerk. So a point
+    // ahead does that, and the camera follows the point in the same way: then it also starts slowly.
+    const { now: here, ahead } = flight.current ?? { now: goal, ahead: goal };
+    const next = fly(ahead, goal, partOf(FLY_SPEED));
+    flight.current = { ahead: next, now: fly(here, next, partOf(FLY_SPEED)) };
+    const { from, at } = viewOf(flight.current.now);
 
-    camera.position.copy(from);
-    camera.lookAt(at);
+    camera.position.set(...from);
+    camera.lookAt(...at);
 
     const { shock, time } = world.actual;
     const age = time - shock.at;
     if (!calm && age < 1) {
-      const strength = shock.strength * (from.distanceTo(at) / 13) * Math.exp(-age * 8);
+      const strength = shock.strength * (distance(from, at) / 13) * Math.exp(-age * 8);
       camera.position.x += Math.sin(age * 70) * strength;
       camera.position.y += Math.cos(age * 55) * strength;
     }
