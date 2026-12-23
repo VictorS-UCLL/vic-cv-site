@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { system, type BodySpec } from '../data/system';
+import { isLost } from './blackHole';
 import { fracture } from './debris';
 import { launchMeteor } from './impact';
 import { pieceShapes } from './pieces';
@@ -192,6 +193,30 @@ describe('when the star goes down', () => {
     runUntil(world, () => allMissing(world) === 0);
     run(world, 1);
     for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
+  });
+
+  test('a body is lost from its destruction until its own rebuild starts', () => {
+    const world = createWorld(system);
+    const lost = () => system.filter((spec) => isLost(world, spec.id)).map((spec) => spec.id);
+    expect(lost()).toEqual([]);
+    destroy(world, star.id);
+    runUntil(world, () => world.actual.blackHole!.closing); // it has swallowed everything
+    expect(lost()).toEqual(system.map((spec) => spec.id));
+
+    runUntil(world, () => world.statuses[star.id] === 'Progressing');
+    expect(lost()).toEqual(planets.map((spec) => spec.id)); // the star is first, the planets still wait
+
+    runUntil(world, () => world.statuses[planet.id] === 'Progressing');
+    expect(lost()).toEqual([]);
+  });
+
+  test('a planet that is hit on its own is never lost', () => {
+    const world = createWorld(system);
+    destroy(world);
+    runUntil(world, () => {
+      expect(isLost(world, planet.id)).toBe(false);
+      return missing(world) === 0;
+    });
   });
 
   test('rebuilt planets are back on their orbits', () => {

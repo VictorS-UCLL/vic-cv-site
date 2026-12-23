@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { Ray, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
+import { isLost } from '../loop/blackHole';
+import { hasPieces } from '../loop/state';
 import type { World } from '../loop/world';
 import type { Region } from './CameraRig';
 
@@ -43,6 +45,7 @@ export function Labels({ world, buttons, region }: Props) {
       // Too far from its body, a name would seem to belong to something else.
       const isOutside = Math.hypot(x - spotX, y - spotY) > MARGIN / 2 || point.z > 1;
       button.toggleAttribute('data-away', isCovered || isOutside);
+      button.toggleAttribute('data-lost', isLost(world, spec.id));
       button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
     }
   });
@@ -54,7 +57,7 @@ function isBehindAnother(world: World, spec: BodySpec, camera: Camera): boolean 
   sight.origin.copy(camera.position);
   sight.lookAt(point);
   return system.some(({ id, radius }) => {
-    if (id === spec.id) return false;
+    if (id === spec.id || !hasPieces(world.actual.bodies[id])) return false;
     other.set(...world.actual.bodies[id].position);
     return (
       sight.distanceToPoint(other) < radius &&

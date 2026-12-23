@@ -29,6 +29,15 @@ export function advanceCollapse(world: World, dt: number): void {
   }
 }
 
+/**
+ * True once the outage has destroyed a body, until the loop starts to rebuild it. The page hides
+ * its name for that long. A planet that was hit on its own keeps its name: the star is still there.
+ */
+export function isLost(world: World, id: string): boolean {
+  const starIsDown = world.desired.some((spec) => spec.orbit === null && world.statuses[spec.id] !== 'Healthy');
+  return starIsDown && world.statuses[id] === 'OutOfSync' && !hasPieces(world.actual.bodies[id]);
+}
+
 function explode(world: World): void {
   const { actual } = world;
   for (const spec of world.desired.filter((candidate) => candidate.orbit === null)) {

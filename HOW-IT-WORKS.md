@@ -51,6 +51,8 @@ about when a body may be printed, and it checks them on every tick instead of us
 1. The space is clear: none of its debris is still flying, and there is no black hole.
 2. Every body in a lower wave is healthy. The star is wave 0, the planets are wave 1.
 
+A body that is completely gone has no name on the screen until its own rebuild starts (`isLost`).
+
 **One simplification to know about.** The real Argo CD runs inside the cluster, so if the laptop
 dies, the loop dies with it. I would reinstall Talos and run the bootstrap script, and only then
 would Argo CD rebuild the rest from Git. Here the loop survives and rebuilds the star itself.

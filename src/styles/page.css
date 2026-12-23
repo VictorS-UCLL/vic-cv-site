@@ -282,6 +282,12 @@ footer a {
   pointer-events: none;
 }
 
+/* While vicLab is down, a name without a planet would just float around. */
+.name[data-lost] {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* What the loop says about this body, in Argo CD's words. Once all is well it leaves again. */
 .status {
   display: block;
