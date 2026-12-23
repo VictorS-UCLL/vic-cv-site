@@ -3,7 +3,7 @@
 
 import type { BodySpec } from '../data/system';
 import { breakOff } from './debris';
-import { hasPieces, type BlackHole } from './state';
+import { hasPieces, piecesInPlace, type BlackHole } from './state';
 import { add, length, scale, unit, type Vec3 } from './vec';
 import type { World } from './world';
 
@@ -33,9 +33,10 @@ function explode(world: World): void {
   const { actual } = world;
   for (const spec of world.desired.filter((candidate) => candidate.orbit === null)) {
     const body = actual.bodies[spec.id];
-    breakOff(body, world.shapes[spec.id], piecesOf(world, spec), null, (centre) =>
-      scale(unit(centre), 8 + Math.random() * 12),
-    );
+    breakOff(body, world.shapes[spec.id], piecesInPlace(body), {
+      chunkSize: 7,
+      velocityOf: (centre) => scale(unit(centre), 4 + Math.random() * 7),
+    });
   }
   actual.supernova = null;
   actual.blackHole = { age: 0, radius: 0, pull: 0, closing: false };
@@ -71,17 +72,14 @@ export function fallInwards([x, y, z]: Vec3, pull: number, dt: number): Vec3 {
 function tearApart(world: World, spec: BodySpec): void {
   const body = world.actual.bodies[spec.id];
   const shapes = world.shapes[spec.id];
-  const torn = piecesOf(world, spec).filter(
+  const torn = piecesInPlace(body).filter(
     (piece) => length(add(body.position, shapes[piece].centre)) < TEAR_DISTANCE,
   );
-  breakOff(body, shapes, torn, null, (centre) => {
-    const [x, , z] = unit(add(body.position, centre));
-    return [-z * 4, (Math.random() - 0.5) * 2, x * 4]; // sideways, so it joins the swirl
+  breakOff(body, shapes, torn, {
+    chunkSize: 7,
+    velocityOf: (centre) => {
+      const [x, , z] = unit(add(body.position, centre));
+      return [-z * 4, (Math.random() - 0.5) * 2, x * 4]; // sideways, so it joins the swirl
+    },
   });
-}
-
-/** Numbers of the pieces that are still in place. */
-function piecesOf(world: World, spec: BodySpec): number[] {
-  const { placedAt } = world.actual.bodies[spec.id];
-  return [...placedAt.keys()].filter((piece) => placedAt[piece] !== null);
 }

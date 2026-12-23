@@ -1,0 +1,145 @@
+// THE IMPACT. A meteor flies in a straight line, goes in where you clicked, punches a tunnel
+// through the planet and comes out on the other side. A moment later the planet bursts.
+//
+// There is no physics engine. Four rules make it look right:
+//   1. Chunks are pushed away from the tunnel, hardest near the point of impact.
+//   2. The same push moves a small chunk faster than a big one.
+//   3. The meteor's momentum goes into the planet, so the whole cloud drifts along its path.
+//   4. A hit off the centre also makes the cloud spin, like pushing a door far from its hinge.
+
+import type { BodySpec } from '../data/system';
+import { startSupernova } from './blackHole';
+import { breakOff } from './debris';
+import { hasPieces, orbitPosition, piecesInPlace, type Meteor } from './state';
+import { add, cross, distance, dot, randomDirection, scale, subtract, unit, type Vec3 } from './vec';
+import type { World } from './world';
+
+// How a smash feels. These are the numbers to play with, together with those in debris.ts.
+const FLIGHT_DISTANCE = 7;
+const FLIGHT_SPEED = 14;
+const PIERCE_SPEED = 5.5; // it loses most of its speed on the way in
+const TUNNEL_RADIUS = 0.3;
+const BURST_AFTER = 1.4; // how far out the other side it is when the planet lets go
+const GONE_AFTER = 4; // and how far when it has shrunk away
+const BLAST_SPEED = 8;
+const PUSH_SPEED = 0.9; // what the momentum of the meteor adds to every chunk
+
+/**
+ * `spot` is the point on the surface that was clicked, measured from the centre of the body.
+ * `heading` is the direction the meteor flies in.
+ */
+export function launchMeteor(world: World, bodyId: string, spot: Vec3, heading: Vec3): void {
+  if (!hasPieces(world.actual.bodies[bodyId])) return; // nothing there to hit
+  const direction = unit(heading);
+  world.actual.meteors.push({
+    bodyId,
+    spot,
+    heading: direction,
+    travelled: -FLIGHT_DISTANCE,
+    // Where a straight line leaves a sphere again. Short for a hit near the edge.
+    exit: Math.max(-2 * dot(spot, direction), 0),
+  });
+}
+
+/** Read from the body each time, because the body keeps moving while the meteor is on its way. */
+export function meteorPosition(world: World, meteor: Meteor): Vec3 {
+  return add(world.actual.bodies[meteor.bodyId].position, pointOnPath(meteor, meteor.travelled));
+}
+
+/** 1 until it has come out the other side, then down to 0. */
+export function meteorSize(meteor: Meteor): number {
+  return Math.min(1, (meteor.exit + GONE_AFTER - meteor.travelled) / (GONE_AFTER - BURST_AFTER));
+}
+
+export function moveMeteors(world: World, dt: number): void {
+  for (const meteor of world.actual.meteors) {
+    const before = meteor.travelled;
+    meteor.travelled += (before < 0 ? FLIGHT_SPEED : PIERCE_SPEED) * dt;
+    if (meteor.travelled < 0) continue; // still on its way
+
+    const spec = findSpec(world, meteor.bodyId);
+    const isThere = hasPieces(world.actual.bodies[spec.id]);
+    if (spec.orbit === null) {
+      if (isThere) startSupernova(world);
+      continue;
+    }
+    if (before < 0 && isThere) shake(world, 0.1);
+    pierce(world, spec, meteor);
+    const burstAt = meteor.exit + BURST_AFTER;
+    if (before < burstAt && meteor.travelled >= burstAt) burst(world, spec, meteor);
+  }
+
+  world.actual.meteors = world.actual.meteors.filter((meteor) => {
+    const swallowedByStar = meteor.travelled >= 0 && findSpec(world, meteor.bodyId).orbit === null;
+    return !swallowedByStar && meteorSize(meteor) > 0;
+  });
+}
+
+/** Breaks what is in the way, from the point of impact to where the meteor is now. */
+function pierce(world: World, spec: BodySpec, meteor: Meteor): void {
+  const body = world.actual.bodies[spec.id];
+  const shapes = world.shapes[spec.id];
+  const inTheWay = piecesInPlace(body).filter((piece) => {
+    const { centre } = shapes[piece];
+    const depth = dot(subtract(centre, meteor.spot), meteor.heading);
+    return depth < meteor.travelled && distance(centre, pointOnPath(meteor, depth)) < TUNNEL_RADIUS;
+  });
+
+  breakOff(body, shapes, inTheWay, {
+    chunkSize: 1, // right in its path everything is crushed to crumbs
+    velocityOf: (centre) => {
+      const depth = dot(subtract(centre, meteor.spot), meteor.heading);
+      const outwards = unit(subtract(centre, pointOnPath(meteor, depth)));
+      const aside = add(scale(outwards, Math.random()), scale(randomDirection(), 0.5));
+      // At the entrance it splashes back out, faster than anything else. Further in, it is
+      // carried along with the meteor and out the exit.
+      if (depth < 0.3) return add(scale(meteor.heading, -5 - Math.random() * 6), scale(aside, 6));
+      return add(scale(meteor.heading, PIERCE_SPEED * (0.7 + Math.random() * 0.5)), scale(aside, 1.8));
+    },
+  });
+}
+
+/** Everything that is still in place comes apart. */
+function burst(world: World, spec: BodySpec, meteor: Meteor): void {
+  const { actual } = world;
+  const body = actual.bodies[spec.id];
+  const remaining = piecesInPlace(body);
+  if (remaining.length === 0) return;
+
+  const nearestInTunnel = (centre: Vec3) => {
+    const depth = dot(subtract(centre, meteor.spot), meteor.heading);
+    return pointOnPath(meteor, Math.min(Math.max(depth, 0), meteor.exit));
+  };
+  // Rule 4. The spin of a solid ball that gets a push at `spot`: 5/2 × (spot × push) / radius².
+  const spin = scale(cross(meteor.spot, meteor.heading), (2.5 * PUSH_SPEED) / spec.radius ** 2);
+  // The planet was moving along its orbit, and its chunks keep that speed.
+  const orbiting = scale(subtract(orbitPosition(spec, actual.time + 0.1), orbitPosition(spec, actual.time)), 10);
+  const drift = add(scale(meteor.heading, PUSH_SPEED), orbiting); // rule 3
+
+  breakOff(body, world.shapes[spec.id], remaining, {
+    chunkSize: 10,
+    damageDistance: (centre) => distance(centre, nearestInTunnel(centre)),
+    velocityOf: (centre, pieces) => {
+      const away = subtract(centre, nearestInTunnel(centre));
+      const direction = unit(add(away, scale(randomDirection(), 0.2 * spec.radius)));
+      const force = 1 - 0.7 * (distance(centre, meteor.spot) / (2 * spec.radius)); // rule 1
+      const speed = (BLAST_SPEED * force) / Math.cbrt(pieces); // rule 2
+      return add(add(scale(direction, speed), drift), cross(spin, centre));
+    },
+  });
+  shake(world, 0.2);
+}
+
+/** Shakes the camera, and freezes everything for a moment, which sells the weight. */
+function shake(world: World, strength: number): void {
+  world.actual.shock = { at: world.actual.time, strength };
+  world.hitPause = 0.06;
+}
+
+const pointOnPath = ({ spot, heading }: Meteor, at: number): Vec3 => add(spot, scale(heading, at));
+
+function findSpec(world: World, bodyId: string): BodySpec {
+  const spec = world.desired.find((candidate) => candidate.id === bodyId);
+  if (!spec) throw new Error(`No body called "${bodyId}" in src/data/system.ts`);
+  return spec;
+}

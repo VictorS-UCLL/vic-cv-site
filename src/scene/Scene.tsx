@@ -1,10 +1,12 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useRef, useState } from 'react';
 import type { PointLight } from 'three';
-import { system } from '../data/system';
+import { system, type BodySpec } from '../data/system';
+import { launchMeteor } from '../loop/impact';
 import type { LogLine } from '../loop/syncLog';
-import type { Vec3 } from '../loop/vec';
-import { createWorld, launchMeteor, step, type World } from '../loop/world';
+import { subtract, type Vec3 } from '../loop/vec';
+import { createWorld, step, type World } from '../loop/world';
+import { aimMeteor, randomSpot } from './aim';
 import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { Meteors } from './Meteors';
@@ -37,7 +39,7 @@ export default function Scene() {
               key={spec.id}
               world={world}
               spec={spec}
-              onHit={(direction) => launchMeteor(world, spec.id, direction)}
+              onHit={(spot, view) => launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius))}
             />
           ))}
           {system.map((spec) => (
@@ -49,7 +51,7 @@ export default function Scene() {
       </div>
 
       {system.map((spec) => (
-        <button key={spec.id} type="button" onClick={() => launchMeteor(world, spec.id, towardsViewer(world, spec.id))}>
+        <button key={spec.id} type="button" onClick={() => hitSomewhere(world, spec)}>
           {spec.orbit ? 'Smash' : 'Take down'} {spec.name}
         </button>
       ))}
@@ -112,8 +114,9 @@ function CameraRig({ world }: { world: World }) {
   return null;
 }
 
-/** For the buttons, which have no clicked spot: the side facing the camera, never twice the same. */
-function towardsViewer(world: World, bodyId: string): Vec3 {
-  const body = world.actual.bodies[bodyId].position;
-  return CAMERA.map((n, i) => n - body[i] + (Math.random() - 0.5) * 9) as Vec3;
+/** What a button does: hit a random spot on the side that faces the camera. */
+function hitSomewhere(world: World, spec: BodySpec) {
+  const view = subtract(world.actual.bodies[spec.id].position, CAMERA);
+  const spot = randomSpot(view, spec.radius);
+  launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius));
 }

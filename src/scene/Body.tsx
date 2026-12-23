@@ -1,10 +1,10 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
-import { Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
 import type { BodySpec } from '../data/system';
 import { RINGS, type PieceShape } from '../loop/pieces';
 import { COOLING_SECONDS, type ActualState, type BodyState } from '../loop/state';
-import type { Vec3 } from '../loop/vec';
+import { length, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { createHotLine, createPiece } from './wedge';
 
@@ -14,6 +14,10 @@ const HOT = '#FF6A2B';
 const LAYING_SECONDS = 0.1;
 /** The star shines a little by itself, so its shaded side never goes dark. */
 const STAR_GLOW = 0.3;
+
+/** Like a real print: a smooth skin on the outside, darker infill on the inside. */
+const SKIN = new Color(1, 1, 1);
+const INFILL = new Color(0.42, 0.42, 0.42);
 
 const UP = new Vector3(0, 1, 0);
 const NOTHING = new Matrix4().makeScale(0, 0, 0);
@@ -27,8 +31,8 @@ const scale = new Vector3();
 interface Props {
   world: World;
   spec: BodySpec;
-  /** Called with the direction from the centre of the body to the clicked spot. */
-  onHit: (direction: Vec3) => void;
+  /** Called with the clicked spot, measured from the centre, and the direction you look in. */
+  onHit: (spot: Vec3, view: Vec3) => void;
 }
 
 /** Draws one body from the actual state. It decides nothing. */
@@ -47,10 +51,25 @@ export function Body({ world, spec, onHit }: Props) {
     [spec.wedges],
   );
   const line = useMemo(() => createHotLine(spec.wedges), [spec.wedges]);
+  // These multiply the filament colour. A piece deeper than about a quarter in is infill.
+  const shades = useMemo(
+    () => shapes.map((shape) => (length(shape.centre) > 0.72 * spec.radius ? SKIN : INFILL)),
+    [shapes, spec.radius],
+  );
   const plastic = useMemo(
     () => new MeshStandardMaterial({ color: spec.colour, emissive: spec.colour, emissiveIntensity: 0, roughness: 0.85 }),
     [spec.colour],
   );
+
+  useLayoutEffect(() => {
+    shapes.forEach((shape, i) => {
+      const slot = Math.floor(i / RINGS);
+      pieces.current[shape.ring].setColorAt(slot, shades[i]);
+      // Loose chunks get their colours while flying. Setting one now makes the graphics card
+      // prepare for colours at the start, instead of stuttering at the first impact.
+      chunks.current[shape.ring].setColorAt(slot, shades[i]);
+    });
+  }, [shapes, shades]);
 
   useFrame(() => {
     const { actual } = world;
@@ -64,13 +83,13 @@ export function Body({ world, spec, onHit }: Props) {
     }
     drawPieces(pieces.current, shapes, inPlace, body, actual.time);
     drawHotLine(hotLine.current, shapes, body, actual.time);
-    drawChunks(chunks.current, shapes, inPlace, body);
+    drawChunks(chunks.current, shapes, shades, inPlace, body);
   });
 
   function clicked(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
     const [x, y, z] = world.actual.bodies[spec.id].position;
-    onHit([event.point.x - x, event.point.y - y, event.point.z - z]);
+    onHit([event.point.x - x, event.point.y - y, event.point.z - z], event.ray.direction.toArray());
   }
 
   // Culling is off because Three.js measures an instanced mesh once and then trusts it.
@@ -89,23 +108,24 @@ export function Body({ world, spec, onHit }: Props) {
         <instancedMesh ref={hotLine} args={[line, undefined, perRing]} frustumCulled={false}>
           <meshBasicMaterial color={HOT} />
         </instancedMesh>
-        {/* An invisible ball catches the clicks. It is easier to hit than small pieces, and it
-            still works when half of the planet is gone. */}
+        {/* An invisible ball catches the clicks. It is exactly as big as the body, so the meteor
+            goes in where you clicked, and it still works when half of the body is gone. */}
         <mesh
           visible={false}
           onClick={clicked}
           onPointerOver={() => (document.body.style.cursor = 'pointer')}
           onPointerOut={() => (document.body.style.cursor = '')}
         >
-          <sphereGeometry args={[spec.radius * 1.05, 24, 16]} />
+          <sphereGeometry args={[spec.radius, 48, 32]} />
         </mesh>
       </group>
-      {/* Outside the group: once a chunk breaks off, it no longer travels with the planet. */}
+      {/* Outside the group: once a chunk breaks off, it no longer travels with the planet.
+          There is room for every piece, because loose chunks can all come from one ring. */}
       {geometries.map((geometry, ring) => (
         <instancedMesh
           key={ring}
           ref={(mesh) => void (mesh && (chunks.current[ring] = mesh))}
-          args={[geometry, plastic, perRing]}
+          args={[geometry, plastic, shapes.length]}
           frustumCulled={false}
         />
       ))}
@@ -161,7 +181,13 @@ function drawHotLine(mesh: InstancedMesh, shapes: PieceShape[], body: BodyState,
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-function drawChunks(meshes: InstancedMesh[], shapes: PieceShape[], inPlace: Matrix4[], body: BodyState) {
+function drawChunks(
+  meshes: InstancedMesh[],
+  shapes: PieceShape[],
+  shades: Color[],
+  inPlace: Matrix4[],
+  body: BodyState,
+) {
   for (const mesh of meshes) mesh.count = 0;
   for (const chunk of body.debris) {
     // Read from the bottom up: move the middle of the chunk to the origin so that it tumbles
@@ -174,8 +200,12 @@ function drawChunks(meshes: InstancedMesh[], shapes: PieceShape[], inPlace: Matr
     // The pieces of a chunk keep their place next to each other, so they move as one lump.
     for (const piece of chunk.pieces) {
       const mesh = meshes[shapes[piece].ring];
+      mesh.setColorAt(mesh.count, shades[piece]);
       mesh.setMatrixAt(mesh.count++, part.multiplyMatrices(matrix, inPlace[piece]));
     }
   }
-  for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+  for (const mesh of meshes) {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
 }

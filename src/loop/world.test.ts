@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { system, type BodySpec } from '../data/system';
 import { fracture } from './debris';
+import { launchMeteor } from './impact';
 import { pieceShapes } from './pieces';
-import { distance, length, type Vec3 } from './vec';
-import { createWorld, hit, launchMeteor, step, type World } from './world';
+import { distance, length, scale, type Vec3 } from './vec';
+import { createWorld, step, type World } from './world';
 
 const star = system.find((spec) => spec.orbit === null)!;
 const planets = system.filter((spec) => spec.orbit !== null);
 const planet = planets[0];
-const UP: Vec3 = [0, 1, 0];
 
 const missing = (world: World, id = planet.id) =>
   world.actual.bodies[id].placedAt.filter((placedAt) => placedAt === null).length;
@@ -26,99 +26,87 @@ function runUntil(world: World, done: () => boolean, fps = 60, limit = 60) {
   }
   return frames / fps;
 }
+/** Launches a meteor straight down on top of a body. */
+function launch(world: World, id = planet.id) {
+  const { radius } = world.desired.find((spec) => spec.id === id)!;
+  launchMeteor(world, id, [0, radius, 0], [0.2, -1, 0]);
+}
+/** The same, and waits until the body is completely gone. */
+function destroy(world: World, id = planet.id, fps = 60) {
+  launch(world, id);
+  runUntil(world, () => missing(world, id) === world.shapes[id].length, fps);
+}
 
-describe('smash and repair', () => {
-  test('a meteor breaks the planet and the loop repairs it', () => {
+describe('smash and rebuild', () => {
+  test('a meteor destroys the whole planet and the loop rebuilds it', () => {
     const world = createWorld(system);
-    launchMeteor(world, planet.id, UP);
-    expect(missing(world)).toBe(0);
+    destroy(world);
+    runUntil(world, () => missing(world) === 0);
     run(world, 1);
-    expect(missing(world)).toBeGreaterThan(0);
-    run(world, 14);
-    expect(missing(world)).toBe(0);
     const statuses = world.log.filter((line) => line.bodyId === planet.id).map((line) => line.status);
     expect(statuses.slice(-4)).toEqual(['OutOfSync', 'Progressing', 'Synced', 'Healthy']);
   });
 
-  test.each<[string, Vec3]>([
-    ['top', [0, 1, 0]],
-    ['side', [1, 0, 0]],
-    ['bottom', [0, -1, 0]],
-  ])('a hit on the %s is repaired within 6 to 11 seconds', (_side, direction) => {
+  test('a rebuild takes 10 to 14 seconds, counted from the burst', () => {
     const world = createWorld(system);
-    hit(world, planet.id, direction);
+    destroy(world);
     const seconds = runUntil(world, () => missing(world) === 0);
-    expect(seconds).toBeGreaterThan(6);
-    expect(seconds).toBeLessThan(11);
+    expect(seconds).toBeGreaterThan(10);
+    expect(seconds).toBeLessThan(14);
   });
 
-  test('chunks near the impact are the fastest', () => {
+  test('a second smash during a rebuild is repaired too', () => {
     const world = createWorld(system);
-    hit(world, planet.id, UP);
-    const impact: Vec3 = [0, planet.radius, 0];
-    const chunks = world.actual.bodies[planet.id].debris.toSorted(
-      (a, b) => distance(a.centre, impact) - distance(b.centre, impact),
-    );
-    expect(length(chunks[0].velocity)).toBeGreaterThan(length(chunks.at(-1)!.velocity) * 3);
+    destroy(world);
+    runUntil(world, () => missing(world) < world.shapes[planet.id].length / 2);
+    destroy(world);
+    runUntil(world, () => missing(world) === 0);
   });
 
-  test('a second smash during a repair is repaired too', () => {
-    const world = createWorld(system);
-    hit(world, planet.id, UP);
-    const broken = missing(world);
-    runUntil(world, () => missing(world) < broken / 2);
-    const halfway = missing(world);
-    hit(world, planet.id, [0, -1, 0]);
-    expect(missing(world)).toBeGreaterThan(halfway);
-    run(world, 14);
-    expect(missing(world)).toBe(0);
-  });
-
-  test('repairs take the same time on a slow and a fast screen', () => {
+  test('a rebuild takes the same time on a slow and a fast screen', () => {
     const times = [30, 144].map((fps) => {
       const world = createWorld(system);
-      hit(world, planet.id, UP);
+      destroy(world, planet.id, fps);
       return runUntil(world, () => missing(world) === 0, fps);
     });
-    expect(Math.abs(times[0] - times[1]) / times[0]).toBeLessThan(0.1);
+    expect(Math.abs(times[0] - times[1]) / times[0]).toBeLessThan(0.05);
   });
 
-  test('debris is cleaned up', () => {
+  test('debris is cleaned up, also after a lot of clicking', () => {
     const world = createWorld(system);
-    for (let i = 0; i < 20; i++) hit(world, planet.id, UP);
-    run(world, 5);
+    for (let i = 0; i < 20; i++) launch(world);
+    run(world, 6);
     expect(world.actual.bodies[planet.id].debris).toEqual([]);
+    expect(world.actual.meteors).toEqual([]);
   });
 
   test('a new entry in the data file is all a new body needs', () => {
     const extra: BodySpec = { ...planet, id: 'extra', name: 'Extra', layers: 12, wedges: 10 };
     const world = createWorld([...system, extra]);
-    hit(world, 'extra', UP);
-    expect(missing(world, 'extra')).toBeGreaterThan(0);
+    destroy(world, 'extra');
     expect(missing(world)).toBe(0);
-    run(world, 14);
-    expect(missing(world, 'extra')).toBe(0);
+    runUntil(world, () => missing(world, 'extra') === 0);
   });
 });
 
 describe('the printer', () => {
   test('nothing is printed while the debris is still flying', () => {
     const world = createWorld(system);
-    hit(world, planet.id, UP);
+    destroy(world);
     const body = world.actual.bodies[planet.id];
-    const broken = missing(world);
+    const total = missing(world);
     while (body.debris.length > 0) {
-      expect(missing(world)).toBe(broken);
+      expect(missing(world)).toBe(total);
       expect(body.printer.lowered).toBe(0);
       step(world, 1 / 60);
     }
-    runUntil(world, () => missing(world) < broken);
+    runUntil(world, () => missing(world) < total);
     expect(body.printer.lowered).toBe(1); // the nozzle came down first
   });
 
   test('every piece is laid right under the nozzle', () => {
     const world = createWorld(system);
-    hit(world, planet.id, UP);
+    destroy(world);
     const body = world.actual.bodies[planet.id];
     const shapes = world.shapes[planet.id];
     const wedgeWidth = (2 * Math.PI * planet.radius) / planet.wedges;
@@ -137,9 +125,11 @@ describe('the printer', () => {
 
   test('the nozzle never jumps, not even across a gap', () => {
     const world = createWorld(system);
-    // A hit on the side leaves half circles, so there is a gap to cross on every layer.
-    hit(world, planet.id, [1, 0, 0]);
-    const { printer } = world.actual.bodies[planet.id];
+    const { printer, placedAt } = world.actual.bodies[planet.id];
+    // Take away one half by hand, so there is a gap to cross on every layer.
+    world.shapes[planet.id].forEach((shape, i) => {
+      if (shape.centre[0] > 0) placedAt[i] = null;
+    });
     runUntil(world, () => printer.lowered === 1);
     let last = printer.tip;
     while (missing(world) > 0) {
@@ -151,7 +141,7 @@ describe('the printer', () => {
 
   test('the nozzle leaves when the work is done', () => {
     const world = createWorld(system);
-    hit(world, planet.id, UP);
+    destroy(world);
     runUntil(world, () => missing(world) === 0);
     run(world, 1);
     expect(world.actual.bodies[planet.id].printer.lowered).toBe(0);
@@ -161,15 +151,15 @@ describe('the printer', () => {
 describe('fracture', () => {
   const shapes = pieceShapes(planet);
   const all = [...shapes.keys()];
-  const impact: Vec3 = [0, planet.radius, 0];
-  const chunks = fracture(shapes, all, impact);
+  const damageDistance = (centre: Vec3) => distance(centre, [0, planet.radius, 0]);
+  const chunks = fracture(shapes, all, { chunkSize: 7, damageDistance });
 
   test('every broken piece ends up in exactly one chunk', () => {
     expect(chunks.flat().sort((a, b) => a - b)).toEqual(all);
   });
 
-  test('chunks are smaller near the impact', () => {
-    const gap = (chunk: number[]) => distance(shapes[chunk[0]].centre, impact);
+  test('chunks are smaller near the damage', () => {
+    const gap = (chunk: number[]) => damageDistance(shapes[chunk[0]].centre);
     const sorted = chunks.toSorted((a, b) => gap(a) - gap(b));
     const half = Math.floor(sorted.length / 2);
     const average = (group: number[][]) => group.flat().length / group.length;
@@ -180,10 +170,7 @@ describe('fracture', () => {
 describe('when the star goes down', () => {
   test('it takes every planet with it, and the star is rebuilt before any planet', () => {
     const world = createWorld(system);
-    hit(world, star.id, UP);
-
-    runUntil(world, () => world.actual.blackHole !== null);
-    expect(missing(world, star.id)).toBe(world.shapes[star.id].length);
+    destroy(world, star.id);
 
     const outage = runUntil(world, () => world.actual.blackHole === null);
     expect(outage).toBeLessThan(9);
@@ -205,8 +192,8 @@ describe('when the star goes down', () => {
 
   test('rebuilt planets are back on their orbits', () => {
     const world = createWorld(system);
-    hit(world, star.id, UP);
-    run(world, 1.5);
+    destroy(world, star.id);
+    runUntil(world, () => world.actual.blackHole === null);
     runUntil(world, () => allMissing(world) === 0);
     for (const spec of planets) {
       expect(length(world.actual.bodies[spec.id].position)).toBeCloseTo(spec.orbit!.radius);
@@ -216,11 +203,12 @@ describe('when the star goes down', () => {
   test('it survives hits on everything at every stage', () => {
     const world = createWorld(system);
     for (let second = 0; second < 25; second++) {
-      for (const spec of system) launchMeteor(world, spec.id, UP);
+      for (const spec of system) launch(world, spec.id);
       run(world, 1);
     }
     runUntil(world, () => allMissing(world) === 0 && !world.actual.blackHole && !world.actual.supernova);
-    expect(Object.values(world.actual.bodies).flatMap((body) => body.position).every(Number.isFinite)).toBe(true);
+    const positions = Object.values(world.actual.bodies).map((body) => scale(body.position, 1));
+    expect(positions.flat().every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -228,8 +216,8 @@ describe('the log', () => {
   test('stays quiet when nothing happens, even after old lines have scrolled away', () => {
     const world = createWorld(system);
     for (let i = 0; i < 4; i++) {
-      hit(world, planet.id, UP);
-      run(world, 14);
+      destroy(world);
+      run(world, 16);
     }
     const before = world.log;
     run(world, 3);

@@ -1,24 +1,18 @@
-// THE WORLD. Owns the actual state. Together with debris.ts, blackHole.ts and printer.ts, which
-// it calls, it is the only code that changes it: things move, break and get printed.
+// THE WORLD. Owns the actual state and moves it forward: things fly, break and get printed.
+// Only this file and the ones it calls (impact, debris, blackHole, printer) change that state.
 //
 // The state is changed in place instead of copied. It is updated on every frame, and copying
 // thousands of pieces 60 times a second would only create garbage to clean up.
 
 import type { BodySpec } from '../data/system';
-import { advanceCollapse, fallInwards, startSupernova } from './blackHole';
-import { breakOff, moveDebris } from './debris';
+import { advanceCollapse, fallInwards } from './blackHole';
+import { moveDebris } from './debris';
+import { moveMeteors } from './impact';
 import { pieceShapes, type PieceShape } from './pieces';
 import { runPrinter } from './printer';
 import { reconcile, TICK_SECONDS } from './reconcile';
-import { createActualState, hasPieces, orbitPosition, type ActualState, type Meteor } from './state';
+import { createActualState, hasPieces, orbitPosition, type ActualState } from './state';
 import { updateLog, type LogLine } from './syncLog';
-import { add, distance, randomDirection, scale, unit, type Vec3 } from './vec';
-
-// How a smash feels. These are the numbers to play with, together with those in debris.ts.
-const METEOR_SECONDS = 0.55;
-const HIT_PAUSE_SECONDS = 0.07; // everything freezes for a moment on impact, which sells the weight
-const BLAST_REACH = 1.45; // in body radii, measured from the point of impact
-const BLAST_SPEED = 17; // speed of a chunk right at the impact
 
 export interface World {
   desired: BodySpec[];
@@ -80,73 +74,4 @@ function moveBodies(world: World, dt: number): void {
     if (pull > 0 && hasPieces(body)) body.position = fallInwards(body.position, pull, dt);
     else body.position = orbitPosition(spec, world.actual.time);
   }
-}
-
-/** `direction` points from the centre of the body to the spot that should be hit. */
-export function launchMeteor(world: World, bodyId: string, direction: Vec3): void {
-  const body = world.actual.bodies[bodyId];
-  if (!hasPieces(body)) return; // nothing there to hit
-  const towards = unit(direction);
-  world.actual.meteors.push({
-    bodyId,
-    direction: towards,
-    // It starts far out on the side it will hit, and higher up, so you see it come in.
-    start: add(add(body.position, scale(towards, 8)), [0, 3, 0]),
-    progress: 0,
-  });
-}
-
-/** Where a meteor is now. The target is read fresh each time because the body keeps moving. */
-export function meteorPosition(world: World, meteor: Meteor): Vec3 {
-  const spec = findSpec(world, meteor.bodyId);
-  const target = add(world.actual.bodies[meteor.bodyId].position, scale(meteor.direction, spec.radius));
-  const t = meteor.progress ** 2; // squared, so it speeds up on the way in
-  return add(scale(meteor.start, 1 - t), scale(target, t));
-}
-
-function moveMeteors(world: World, dt: number): void {
-  for (const meteor of world.actual.meteors) {
-    meteor.progress += dt / METEOR_SECONDS;
-    if (meteor.progress >= 1) hit(world, meteor.bodyId, meteor.direction);
-  }
-  world.actual.meteors = world.actual.meteors.filter((meteor) => meteor.progress < 1);
-}
-
-/** A planet breaks. The star does not survive a hit at all. */
-export function hit(world: World, bodyId: string, direction: Vec3): void {
-  const spec = findSpec(world, bodyId);
-  if (!hasPieces(world.actual.bodies[bodyId])) return; // it went down while the meteor was on its way
-  if (spec.orbit === null) startSupernova(world);
-  else smash(world, spec, direction);
-}
-
-/** Knocks off every piece within reach of the impact. The closer the chunk, the faster it goes. */
-function smash(world: World, spec: BodySpec, direction: Vec3): void {
-  const { actual } = world;
-  const body = actual.bodies[spec.id];
-  const shapes = world.shapes[spec.id];
-  const impact = scale(direction, spec.radius);
-  const reach = BLAST_REACH * spec.radius;
-
-  const broken = [...shapes.keys()].filter(
-    (piece) => body.placedAt[piece] !== null && distance(shapes[piece].centre, impact) < reach,
-  );
-  if (broken.length === 0) return;
-
-  breakOff(body, shapes, broken, impact, (centre) => {
-    const force = 1 - distance(centre, impact) / reach;
-    // The push comes from just under the surface, so chunks burst out instead of being pressed in.
-    const away = unit(add(centre, scale(impact, -0.35)));
-    // Squared, so the nearest chunks shoot off while the furthest only drift loose.
-    const speed = 0.4 + force ** 2 * BLAST_SPEED;
-    return scale(unit(add(away, scale(randomDirection(), 0.35))), speed);
-  });
-  actual.shock = { at: actual.time, strength: 0.16 };
-  world.hitPause = HIT_PAUSE_SECONDS;
-}
-
-function findSpec(world: World, bodyId: string): BodySpec {
-  const spec = world.desired.find((candidate) => candidate.id === bodyId);
-  if (!spec) throw new Error(`No body called "${bodyId}" in src/data/system.ts`);
-  return spec;
 }

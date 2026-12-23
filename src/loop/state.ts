@@ -45,11 +45,14 @@ export interface BodyState {
 
 export interface Meteor {
   bodyId: string;
-  /** Points from the centre of the body to where the meteor will hit. Length 1. */
-  direction: Vec3;
-  start: Vec3;
-  /** 0 at launch, 1 at impact. */
-  progress: number;
+  /** Where it goes in, measured from the centre of the body. */
+  spot: Vec3;
+  /** The direction it flies in. Length 1. */
+  heading: Vec3;
+  /** Distance along its path: negative on the way, 0 at the spot, positive inside and beyond. */
+  travelled: number;
+  /** The distance at which it comes out on the other side. */
+  exit: number;
 }
 
 export interface BlackHole {
@@ -81,6 +84,10 @@ export function orbitPosition(spec: BodySpec, time: number): Vec3 {
 }
 
 export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => placedAt !== null);
+
+/** Numbers of the pieces that are still in place. */
+export const piecesInPlace = ({ placedAt }: BodyState) =>
+  [...placedAt.keys()].filter((piece) => placedAt[piece] !== null);
 
 /** The scene starts complete, with every piece placed long ago and therefore cold. */
 export function createActualState(desired: BodySpec[]): ActualState {
