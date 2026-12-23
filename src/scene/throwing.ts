@@ -16,7 +16,7 @@ export function distanceOutOfSight(from: Vec3, way: Vec3, radius: number, camera
     point.set(...add(from, scale(way, far))).project(camera); // the screen runs from -1 to 1
     return Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && point.z < 1;
   };
-  while (isVisible() && far < 80) far += 0.5;
+  while (isVisible() && far < 110) far += 0.5;
   // Its middle is off the screen now. A bit further, and so is the rest.
   return far + 3 * radius;
 }

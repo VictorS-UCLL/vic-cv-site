@@ -10,7 +10,10 @@ import '../styles/page.css';
 
 /** The small picture of the body that stands for a project. */
 const icons = import.meta.glob<string>('../textures/icon-*.webp', { query: '?url', import: 'default', eager: true });
-const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }) => id === bodyId)?.surface}.webp`];
+const iconOf = (bodyId: string) => {
+  const { surface, printed } = system.find(({ id }) => id === bodyId)!;
+  return icons[`../textures/icon-${surface}${printed ? '-unfinished' : ''}.webp`];
+};
 ---
 
 <!doctype html>
@@ -147,8 +150,8 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
 
       <footer>
         Photographs, all adapted: the Milky Way by{' '}
-        <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a>, Earth and all the moons by{' '}
-        <a href="https://svs.gsfc.nasa.gov/4720">NASA</a>, Mars, Venus and the clouds by{' '}
+        <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a>, Earth, Pluto and all the moons by{' '}
+        <a href="https://svs.gsfc.nasa.gov/4720">NASA</a>, the other planets and the clouds by{' '}
         <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>. The first and last are{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       </footer>

@@ -292,8 +292,8 @@ details li::before {
 }
 .used-in img {
   display: block;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.4rem;
+  height: 1.4rem;
   transition: scale 0.15s;
 }
 .used-in a:hover img {

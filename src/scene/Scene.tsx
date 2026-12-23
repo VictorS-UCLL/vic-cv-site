@@ -21,6 +21,7 @@ import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
 import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { Rings } from './Rings';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
@@ -139,6 +140,11 @@ export default function Scene() {
           {system.map((spec) => (
             <Air key={spec.id} world={world} spec={spec} faded={faded} />
           ))}
+          {system
+            .filter(({ rings }) => rings)
+            .map((spec) => (
+              <Rings key={spec.id} world={world} spec={spec} strip={textures['saturn-rings']} faded={faded} />
+            ))}
           {/* Only the star and the planets have a nozzle. A moon is printed too, but without one. */}
           {system
             .filter(({ moonOf }) => !moonOf)

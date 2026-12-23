@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { system } from '../data/system';
 import { orbitPosition } from '../loop/state';
 import { add, cross, distance, dot, length, scale, subtract, unit, type Vec3 } from '../loop/vec';
-import { closeUp, FIELD_OF_VIEW, FLY_SPEED, flightTo, fly, overview, viewOf, type View } from './view';
+import { closeUp, FIELD_OF_VIEW, flightTo, fly, overview, viewOf, type View } from './view';
 
 const star = system.find((spec) => spec.orbit === null)!;
 const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
@@ -66,10 +66,9 @@ describe('the way from one planet to the next', () => {
     let ahead = now;
     let furthest = 0;
     const steps: number[] = [];
-    for (let frame = 0; frame < 6 * 60; frame++) {
-      const part = 1 - Math.exp(-FLY_SPEED / 60);
-      ahead = fly(ahead, goal, part);
-      const next = fly(now, ahead, part);
+    for (let frame = 0; frame < 7 * 60; frame++) {
+      ahead = fly(ahead, goal, 1 / 60);
+      const next = fly(now, ahead, 1 / 60);
       steps.push(distance(viewOf(next).from, viewOf(now).from));
       now = next;
       expect(now.distance).toBeGreaterThanOrEqual(furthest - 1e-6); // never back inwards

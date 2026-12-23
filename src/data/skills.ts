@@ -15,7 +15,7 @@ export const skillGroups: { name: string; skills: Skill[] }[] = [
   {
     name: 'Cloud',
     skills: [
-      { name: 'Kubernetes', moon: 'europa', usedIn: ['viclab', 'leuven-airlines'] },
+      { name: 'Kubernetes', moon: 'europa', usedIn: ['viclab', 'cloud-ops', 'leuven-airlines'] },
       { name: 'OpenShift (OKD)', moon: 'ganymede', usedIn: ['leuven-airlines', 'dotquest'] },
       { name: 'Docker', moon: 'dione', usedIn: ['junior-workplace'] },
       { name: 'Talos Linux', moon: 'io', usedIn: ['viclab'] },
@@ -25,17 +25,19 @@ export const skillGroups: { name: string; skills: Skill[] }[] = [
   {
     name: 'DevOps',
     skills: [
-      { name: 'Argo CD', moon: 'iapetus', usedIn: ['viclab'] },
-      { name: 'GitOps', moon: 'phobos', usedIn: ['viclab'] },
-      { name: 'GitHub Actions', moon: 'moon', usedIn: ['leuven-airlines', 'dotquest', 'ai-applications'] },
+      { name: 'Argo CD', moon: 'iapetus', usedIn: ['viclab', 'cloud-ops'] },
+      { name: 'GitOps', moon: 'phobos', usedIn: ['viclab', 'cloud-ops'] },
+      { name: 'Argo Rollouts', moon: 'dione', usedIn: ['cloud-ops'] },
+      { name: 'Prometheus, Grafana', moon: 'tethys', usedIn: ['cloud-ops'] },
+      { name: 'GitHub Actions', moon: 'moon', usedIn: ['cloud-ops', 'leuven-airlines', 'dotquest', 'ai-applications'] },
       { name: 'QA and testing', moon: 'tethys', usedIn: ['dotquest'] },
     ],
   },
   {
     name: 'Software',
     skills: [
-      { name: 'Java', moon: 'ganymede', usedIn: ['junior-workplace'] },
-      { name: 'Spring Boot', moon: 'iapetus', usedIn: ['leuven-airlines', 'junior-workplace'] },
+      { name: 'Java', moon: 'ganymede', usedIn: ['ticketing', 'junior-workplace'] },
+      { name: 'Spring Boot', moon: 'iapetus', usedIn: ['leuven-airlines', 'ticketing', 'junior-workplace'] },
       { name: 'Maven', moon: 'phobos', usedIn: ['junior-workplace'] },
       { name: 'REST APIs', moon: 'tethys', usedIn: ['junior-workplace'] },
       { name: 'PostgreSQL', moon: 'dione', usedIn: ['leuven-airlines'] },

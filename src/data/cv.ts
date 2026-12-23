@@ -54,6 +54,26 @@ export const cv = {
       links: [{ text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' }],
     },
     {
+      bodyId: 'cloud-ops',
+      name: 'Cloud Ops',
+      when: 'Nov 2026 – now',
+      summary: 'A shared Kubernetes platform, built by a team of three.',
+      details:
+        "I work on the base and on how new versions go live: a few users first, and back by itself when something goes wrong. We're still finishing it, so its planet is still being printed.",
+      story: [
+        'A course project at UCLL. The current vicLab is based on what I learned here. My teammates take care of the database, the backups and the secrets.',
+        'What I worked on:',
+        [
+          'The base, with Argo CD, Prometheus and Grafana. One command rebuilds it, in 2 min 35 s',
+          'A GitHub Actions pipeline that tests every branch and opens the pull request for a new version, without access to the cluster',
+          'Canary releases with Argo Rollouts. In a test, a version with 20% errors went back by itself after 97 seconds',
+          'No more dropped requests when the app restarts under load: 5 of 153 before, 0 of 328 after',
+          'Repository rules that are kept as code',
+        ],
+        'These numbers come from a local test cluster, not from real users.',
+      ],
+    },
+    {
       bodyId: 'leuven-airlines',
       name: 'Leuven Airlines',
       when: 'May 2026 – Jun 2026',
@@ -99,7 +119,7 @@ export const cv = {
       when: 'Oct 2026 – Dec 2026',
       summary: 'An AI project for a real company, built by a team of five. Under NDA.',
       details:
-        "That's why its planet is Venus: always there, always behind clouds. The company, the problem and the results stay secret, but not what I learned to work with.",
+        "That's why its planet is Jupiter: all you ever see of it is clouds. The company, the problem and the results stay secret, but not what I learned to work with.",
       story: [
         "A team project in UCLL's AI Applications course, for an external company. I signed a confidentiality agreement, so this page leaves out who the company is, what it asked for, what we built and how well it worked.",
         'What I can share is what I worked with:',
@@ -133,6 +153,24 @@ export const cv = {
       links: [
         { text: 'Flame in Freefall (live site)', url: 'https://lamaaboukhalilucll.github.io/Data-Beyond-Space/#/' },
         { text: 'The code on GitHub', url: 'https://github.com/LamaAboukhalilUCLL/Data-Beyond-Space' },
+      ],
+    },
+    {
+      bodyId: 'ticketing',
+      name: 'Ticketing',
+      when: 'Dec 2026 – Jan 2027',
+      summary: 'A platform that sells concert tickets, split into seven small services.',
+      details: "I'm still building it, so its planet is still being printed too.",
+      story: [
+        'A solo project for the Distributed Applications course at UCLL.',
+        'What I designed, and am building now:',
+        [
+          'Seven services behind one gateway, each with its own database',
+          'A purchase that undoes its own steps when a payment fails or takes too long',
+          "Tickets that can't be sold twice, also when many people buy at once",
+          'E-mails through a queue, so a purchase never has to wait for them',
+        ],
+        'Payments are simulated.',
       ],
     },
     {

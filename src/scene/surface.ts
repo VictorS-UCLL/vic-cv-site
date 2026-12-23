@@ -12,7 +12,11 @@
 import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Texture } from 'three';
 import type { BodySpec, SurfaceName } from '../data/system';
 import { NOISE, noiseUniforms } from './noise';
+import { SUN_DIRECTION } from './sun';
 import type { TextureName, Textures } from './textures';
+
+/** From where to where the rings of Saturn go, in times its radius. Both are the real numbers. */
+export const RINGS = { from: 1.16, to: 2.34 };
 
 /** Reserved: this orange means "being printed right now" and nothing else. */
 export const HOT = '#FF6A2B';
@@ -22,6 +26,9 @@ interface Look {
   maps?: [ground: TextureName, extra?: TextureName];
   /** How far the axis leans over, in degrees. */
   tilt: number;
+  /** And how far its north pole leans away from you. You look down on the planets, so this shows more
+      of the south. */
+  away?: number;
   /** The longitude that faces the camera at the start, in degrees east. */
   facing: number;
   /** Seconds for one turn around its axis. A moon has none of its own, see `day` in createSurface. */
@@ -62,7 +69,25 @@ const LOOKS: Record<SurfaceName, Look> = {
   moon: { maps: ['moon', 'moon-slopes'], tilt: 6.7, facing: -8, day: 420, paint: relief(1.9) },
   // Turns slowly, so its heart stays in view for a while.
   pluto: { maps: ['pluto'], tilt: 0, facing: -20, day: 900, paint: 'diffuseColor.rgb = groundHere * 1.15;' },
-  venus: { maps: ['venus'], tilt: 3, facing: 0, day: 180, paint: 'diffuseColor.rgb = pow(groundHere, vec3(1.25)) * 0.75;' },
+  mercury: { maps: ['mercury'], tilt: 0, facing: 40, day: 340, paint: 'diffuseColor.rgb = pow(groundHere * 1.5, vec3(1.3));' },
+  // The Great Red Spot is in the south, and faces you at the start.
+  jupiter: { maps: ['jupiter'], tilt: 3.1, away: 38, facing: -50, day: 300, paint: 'diffuseColor.rgb = pow(groundHere, vec3(1.15));' },
+  saturn: {
+    maps: ['saturn', 'saturn-rings'],
+    tilt: 26.7,
+    facing: 0,
+    day: 220,
+    // The rings throw a shadow on the clouds: go from here towards the sun, and see whether that
+    // passes through them.
+    paint: /* glsl */ `
+      diffuseColor.rgb = pow(groundHere, vec3(1.3));
+      vec3 axis = vec3(0.0, 1.0, 0.0) * globe;
+      float reach = -dot(outwards, axis) / dot(SUN, axis);
+      float across = (length(outwards + SUN * reach) - RINGS_FROM) / (RINGS_TO - RINGS_FROM);
+      if (reach > 0.0 && across > 0.0 && across < 1.0) diffuseColor.rgb *= 1.0 - 0.8 * texture2D(extraMap, vec2(across, 0.5)).a;
+    `,
+  },
+  neptune: { maps: ['neptune'], tilt: 28.3, facing: 0, day: 240, paint: 'diffuseColor.rgb = groundHere;' },
   ganymede: photo('ganymede'),
   io: photo('io'),
   europa: photo('europa'),
@@ -170,6 +195,9 @@ const PLACE = /* glsl */ `
 `;
 
 const TOOLS = /* glsl */ `
+  const vec3 SUN = vec3(${SUN_DIRECTION.toArray().map((value) => value.toFixed(5))});
+  const float RINGS_FROM = float(${RINGS.from});
+  const float RINGS_TO = float(${RINGS.to});
   uniform float faded; // 1 is gone, see Focus.tsx
   uniform float bodyRadius;
   uniform float layerHeight;
@@ -257,6 +285,9 @@ const NIGHT = /* glsl */ `
   totalEmissiveRadiance += cityLights * smoothstep(0.16, 0.02, daylight);
 `;
 
+/** Which way is north on a planet that looks like this. */
+export const axisOf = (surface: SurfaceName) => new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), (-LOOKS[surface].tilt * Math.PI) / 180);
+
 const insert = (shader: string, at: string, code: string) => shader.replace(`#include <${at}>`, code);
 
 export function createSurface(spec: BodySpec, textures: Textures) {
@@ -317,7 +348,8 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     shader.vertexShader = insert(vertex, 'begin_vertex', 'vec3 transformed = stretched(bend(position));');
   };
 
-  const tilt = new Matrix4().makeRotationZ((look.tilt * Math.PI) / 180);
+  const radians = Math.PI / 180;
+  const tilt = new Matrix4().makeRotationX((look.away ?? 0) * radians).multiply(new Matrix4().makeRotationZ(look.tilt * radians));
   const spin = new Matrix4();
   return {
     material,

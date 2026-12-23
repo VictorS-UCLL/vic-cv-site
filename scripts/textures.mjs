@@ -135,9 +135,12 @@ async function mars() {
 }
 
 async function moon() {
-  await save('moon', await pixels('moon/moon.tif', 3), WIDTH, HEIGHT, 62);
+  // Only a small moon in this scene, so the pictures can be small as well.
+  const [width, height] = [1024, 512];
+  await save('moon', await pixels('moon/moon.tif', 3, width, height), width, height, 62);
   const heights = await resizeHeights(`${from}/moonheight/ldem.tif`); // in steps of half a metre
-  await save('moon-slopes', slopes(heights, 0.5, 1_737_400, 2.6), WIDTH, HEIGHT, 55);
+  const all = sharp(slopes(heights, 0.5, 1_737_400, 2.6), { raw: { width: WIDTH, height: HEIGHT, channels: 3 } });
+  await save('moon-slopes', await all.resize(width, height).raw().toBuffer(), width, height, 55);
 }
 
 async function pluto() {
@@ -162,14 +165,34 @@ async function pluto() {
   await save('pluto', ground, WIDTH, HEIGHT, 55);
 }
 
-async function venus() {
-  // Only clouds: nobody can see the ground of Venus from outside. Less yellow than the original.
-  const clouds = repaint(await pixels('venus/venus.jpg', 3), (r, g, b) => {
-    const grey = 0.3 * r + 0.59 * g + 0.11 * b;
-    // Much more contrast than the original too, or the clouds disappear in the light.
-    return [r, g, b].map((c) => (c + (grey - c) * 0.5 - 150) * 1.9 + 128);
-  });
-  await save('venus', clouds, WIDTH, HEIGHT, 68);
+async function mercury() {
+  // A bit warmer and darker than the original. Mercury really is, and it keeps it apart from the
+  // Moon. It has no slopes: the craters in this photo already have their own shadows.
+  const ground = repaint(await pixels('mercury/mercury.jpg', 3), (r, g, b) => [r * 0.98, g * 0.87, b * 0.77]);
+  await save('mercury', ground, WIDTH, HEIGHT, 50);
+}
+
+/** Takes away a part of the colour. Orange is reserved for the printer, and Jupiter has a lot of it. */
+const paler = (part) => (r, g, b) => {
+  const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+  return [r, g, b].map((c) => c + (grey - c) * part);
+};
+
+async function jupiter() {
+  await save('jupiter', repaint(await pixels('jupiter/jupiter.jpg', 3), paler(0.32)), WIDTH, HEIGHT, 58);
+}
+
+async function saturn() {
+  await save('saturn', repaint(await pixels('saturn/saturn.jpg', 3, 2048, 1024), paler(0.2)), 2048, 1024, 60);
+  // The rings are the same all the way round, so one line from the inside to the outside is enough.
+  for (const [end, width] of [['', 2048], ['-small', 820]]) {
+    const line = sharp(`${from}/saturnring/ring.png`).extract({ left: 0, top: 250, width: 8192, height: 1 });
+    await line.resize(width, 4, { fit: 'fill' }).avif({ quality: 80, chromaSubsampling: '4:4:4' }).toFile(`${to}/saturn-rings${end}.avif`);
+  }
+}
+
+async function neptune() {
+  await save('neptune', repaint(await pixels('neptune/neptune.jpg', 3, 2048, 1024), paler(0.25)), 2048, 1024, 60);
 }
 
 /** Colours for a black and white photo: `dark` where it is black, `light` where it is white. */
@@ -214,7 +237,10 @@ async function moons() {
   }
 }
 
-/** Small round pictures for the page itself, so it looks right without the 3D scene as well. */
+/**
+ * Small round pictures for the page itself, so it looks right without the 3D scene as well. Those of
+ * Jupiter, Saturn and the unfinished planets were taken in the scene itself.
+ */
 async function icons() {
   const size = 112;
   const light = [-0.55, 0.6, 0.58];
@@ -233,7 +259,7 @@ async function icons() {
     await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 86 }).toFile(`${to}/icon-${name}.webp`);
   };
   const [w, h] = [1024, 512];
-  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['pluto', 0], ['venus', 0]]) {
+  for (const [name, facing] of [['mercury', 40], ['earth', 12], ['mars', -62], ['neptune', 0], ['pluto', 0]]) {
     const map = await sharp(`${to}/${name}.avif`).resize(w, h).raw().toBuffer();
     await draw(name, (x, y, z, lit) => {
       const u = Math.floor(((Math.atan2(x, z) / (2 * Math.PI) + 0.5 + facing / 360 + 1) % 1) * w);
@@ -256,7 +282,7 @@ async function icons() {
   });
 }
 
-const all = { sky, earth, mars, moon, pluto, venus, moons };
+const all = { sky, mercury, earth, mars, jupiter, saturn, neptune, pluto, moon, moons };
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

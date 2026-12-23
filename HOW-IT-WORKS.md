@@ -53,6 +53,13 @@ that is gone. A planet that hits another one on the way breaks both. The star is
 How hard counts as hard is decided by the page (`throwing.ts`), because it depends on your screen:
 fast enough to cross it within a second.
 
+## Planets that are still being printed
+
+A project that isn't finished has `printed` in `system.ts`, from 0 to 1. Its planet has only that many
+layers, and the loop never calls it done: once everything is there, it asks for the top layer again and
+again, the oldest piece first. So the nozzle goes round and the status stays `Progressing`. Delete that
+one line when the project is done, and the loop prints the rest.
+
 ## The moons are skills
 
 Every skill is a small body that circles the projects where I used it. `src/data/skills.ts` is the

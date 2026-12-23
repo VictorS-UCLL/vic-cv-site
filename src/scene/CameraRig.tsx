@@ -5,7 +5,7 @@ import { system } from '../data/system';
 import { distance } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
-import { closeUp, FLY_SPEED, flightTo, fly, overview, viewOf, type Flight } from './view';
+import { closeUp, flightTo, fly, overview, viewOf, type Flight } from './view';
 
 /** How fast it fills the window when Explore mode opens, and lets go of it again. */
 const GROW_SPEED = 2.4;
@@ -38,8 +38,8 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
 
   useFrame(({ camera, size }, elapsed) => {
     if (!frame.current || !(camera instanceof PerspectiveCamera)) return;
-    const partOf = (speed: number) => (calm ? 1 : 1 - Math.exp(-speed * Math.min(elapsed, 0.1)));
-    const part = partOf(GROW_SPEED);
+    const seconds = calm ? Infinity : Math.min(elapsed, 0.1); // for less motion it is there at once
+    const part = 1 - Math.exp(-GROW_SPEED * seconds);
 
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = frame.current;
     const isFirst = flight.current === null;
@@ -60,8 +60,8 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
     // change of plan halfway, without any timeline. That alone would start with a jerk. So a point
     // ahead does that, and the camera follows the point in the same way: then it also starts slowly.
     const { now: here, ahead } = flight.current ?? { now: goal, ahead: goal };
-    const next = fly(ahead, goal, partOf(FLY_SPEED));
-    flight.current = { ahead: next, now: fly(here, next, partOf(FLY_SPEED)) };
+    const next = fly(ahead, goal, seconds);
+    flight.current = { ahead: next, now: fly(here, next, seconds) };
     const { from, at } = viewOf(flight.current.now);
 
     camera.position.set(...from);

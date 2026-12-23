@@ -85,9 +85,8 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
 
     // A body that is whole and cold is drawn as one smooth ball. That looks the same as all its
     // pieces together, and it saves the graphics card a lot of work.
-    const isWhole =
-      body.debris.length === 0 &&
-      body.placedAt.every((placedAt) => placedAt !== null && actual.time - placedAt > COOLING_SECONDS);
+    // Going through all pieces of all bodies on every frame would be a waste: the loop knows it.
+    const isWhole = !spec.printed && body.debris.length === 0 && world.statuses[spec.id] === 'Healthy';
     const showPieces = !isWhole || actual.time < WARM_UP_SECONDS;
     const fading = faded.current[spec.id] ?? 0;
     uniforms.faded.value = fading;
@@ -104,7 +103,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
     if (isWhole && !calm) days.current += elapsed / surface.day;
     surface.turnTo(days.current);
     uniforms.time.value = calm ? 0 : actual.time;
-    const hasCrater = isStanding(body) && body.placedAt.includes(null);
+    const hasCrater = !isWhole && body.placedAt.includes(null) && isStanding(body);
     uniforms.ragged.value = hasCrater || body.debris.length > 0 ? 1 : 0;
     uniforms.scorched.value = hasCrater ? 1 : 0;
     uniforms.molten.value = Math.exp(-(body.debris[0]?.age ?? Infinity) / GLOW_SECONDS);

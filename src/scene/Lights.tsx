@@ -8,7 +8,6 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Scene as Room,
-  Vector3,
   type DirectionalLight,
   type PointLight,
 } from 'three';
@@ -16,10 +15,7 @@ import { system } from '../data/system';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
-
-/** Where the main light stands. */
-const SUN: [number, number, number] = [-15.9, 12.5, 7.5];
-export const SUN_DIRECTION = new Vector3(...SUN).normalize();
+import { SUN } from './sun';
 
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
 export function Lights({ world, onReady }: { world: World; onReady: () => void }) {
@@ -60,7 +56,10 @@ function MainLight({ world }: { world: World }) {
     const { time, meteors } = world.actual;
     const isBusy =
       meteors.length > 0 ||
-      Object.values(world.actual.bodies).some(({ debris, held, printer }) => debris.length > 0 || held || printer.lowered > 0);
+      Object.values(world.actual.bodies).some(
+        // Work on an unfinished planet never stops, so that doesn't count.
+        ({ debris, held, printer, placedAt }) => debris.length > 0 || held || (printer.lowered > 0 && placedAt.includes(null)),
+      );
     light.current.shadow.autoUpdate = false;
     if (isBusy || time - lastDrawn.current > CALM_SHADOW_SECONDS) {
       light.current.shadow.needsUpdate = true;
@@ -78,12 +77,12 @@ function MainLight({ world }: { world: World }) {
       color="#FFFAF4"
       castShadow
       shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-16}
-      shadow-camera-right={16}
-      shadow-camera-top={11}
-      shadow-camera-bottom={-11}
+      shadow-camera-left={-21}
+      shadow-camera-right={21}
+      shadow-camera-top={14.5}
+      shadow-camera-bottom={-14.5}
       shadow-camera-near={1}
-      shadow-camera-far={39}
+      shadow-camera-far={52}
       shadow-radius={3}
       shadow-normalBias={0.05}
     />
@@ -160,11 +159,11 @@ function StarLight({ world }: { world: World }) {
     const { bodies, supernova, blackHole } = world.actual;
     const star = system.find((spec) => spec.orbit === null);
     const pieces = star ? bodies[star.id].placedAt : [];
-    const complete = pieces.filter((placedAt) => placedAt !== null).length / pieces.length;
+    const complete = pieces.includes(null) ? pieces.filter((placedAt) => placedAt !== null).length / pieces.length : 1;
 
     // One flash that lights the planets from the inside out. Skipped with reduced motion.
     const flash = calm || !blackHole ? 0 : 160 * Math.exp(-blackHole.age * 5);
-    light.current.intensity = 22 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
+    light.current.intensity = 26 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
   });
   // It gets weaker with distance. Real light has a decay of 2, but then the outer planets get nothing.
   return <pointLight ref={light} color="#FF8468" decay={1.5} />;

@@ -3,16 +3,17 @@
 import { tellProgress } from './pageHooks';
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
-const planets = ['earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'pluto', 'venus'] as const;
-const moons = ['phobos', 'io', 'europa', 'ganymede', 'mimas', 'tethys', 'dione', 'iapetus'] as const;
+const planets = ['mercury', 'earth', 'earth-extra', 'mars', 'mars-slopes', 'jupiter', 'saturn', 'saturn-rings', 'neptune', 'pluto'] as const;
+const moons = ['moon', 'moon-slopes', 'phobos', 'io', 'europa', 'ganymede', 'mimas', 'tethys', 'dione', 'iapetus'] as const;
 const names = ['sky', ...planets, ...moons] as const;
 export type TextureName = (typeof names)[number];
 export type Textures = Record<TextureName, Texture>;
 
 /** These hold measurements instead of colours, so the numbers have to stay as they are. */
-const isData = (name: TextureName) => name.includes('-');
+const isData = (name: TextureName) => name.endsWith('-extra') || name.endsWith('-slopes');
 
-const files = import.meta.glob<string>('../textures/*.avif', { query: '?url', import: 'default', eager: true });
+// `no-inline` because small pictures would otherwise end up inside the code.
+const files = import.meta.glob<string>('../textures/*.avif', { query: '?url&no-inline', import: 'default', eager: true });
 
 async function load(name: TextureName, size: string): Promise<Texture> {
   const response = await fetch(files[`../textures/${name}${size}.avif`]);

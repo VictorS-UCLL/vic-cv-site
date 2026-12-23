@@ -12,10 +12,15 @@ of the page has to stay: two of the licences ask for it.
 | `earth-extra` (green: city lights) | [Black Marble 2016](https://earthobservatory.nasa.gov/features/NightLights) | NASA | Public domain |
 | `mars` | [8k Mars](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_mars.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `pluto` | [Global color map of Pluto](https://commons.wikimedia.org/wiki/File:Pluto_color_mapmosaic.jpg), New Horizons | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute | Public domain |
-| `venus` | [4k Venus atmosphere](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_4k_venus_atmosphere.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `mercury` | [8k Mercury](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_mercury.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `jupiter` | [8k Jupiter](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_jupiter.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `saturn` | [8k Saturn](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_saturn.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `saturn-rings` | [8k rings of Saturn](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_saturn_ring_alpha.png) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `neptune` | [2k Neptune](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_2k_neptune.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `mars-slopes` | [MOLA heights, megt90n000eb](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) | NASA | Public domain |
 | `moon`, `moon-slopes` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | NASA's Scientific Visualization Studio | Public domain |
 | `ganymede`, `europa`, `io`, `phobos` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) | NASA | Public domain |
 | `dione`, `iapetus`, `mimas`, `tethys` | Cassini color maps [PIA18434](https://photojournal.jpl.nasa.gov/catalog/PIA18434), [PIA18436](https://photojournal.jpl.nasa.gov/catalog/PIA18436), [PIA18437](https://photojournal.jpl.nasa.gov/catalog/PIA18437), [PIA18439](https://photojournal.jpl.nasa.gov/catalog/PIA18439) | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute | Public domain |
 | `loading-star`, `loading-nozzle` | Taken in the scene of this site itself, for the loading screen | | |
-| `icon-*` | Small views of the files above. The star is worked out by the script | | |
+| `icon-jupiter`, `icon-saturn`, `icon-*-unfinished` | Taken in the scene of this site itself | | |
+| `icon-*` | The others are small views of the files above. The star is worked out by the script | | |

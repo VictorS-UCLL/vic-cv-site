@@ -14,11 +14,13 @@ export const FIELD_OF_VIEW = 40;
 /** Where the camera stands to see everything, and the point it looks at: a bit in front of the
     star, because the near side of the orbits takes up the most room. It looks down steeply, so
     planets behind each other stay apart on the screen. */
-const OVERVIEW: View = { from: [0, 26.4, 22], at: [0, 0, 3.5] };
+const OVERVIEW: View = { from: [0, 34.9, 29.3], at: [0, 0, 4.85] };
 /** Below this width-to-height ratio the orbits no longer fit, so the camera steps back. */
-const ORBITS_FIT_FROM = 1.25;
+const ORBITS_FIT_FROM = 1.26;
 /** Higher moves the camera faster. */
-export const FLY_SPEED = 3.4;
+const FLY_SPEED = 3.4;
+/** When it still has this far to go, it only flies half as fast. Otherwise a long trip is a blur. */
+const FAR = 30;
 /** How much the camera rises on its way, for every unit that it still has to go. */
 const LIFT = 0.45;
 /** The side a close-up is taken from. Lower than the overview, so you look at a planet's face. */
@@ -47,11 +49,12 @@ export function viewOf({ distance, angle, offset, lift }: Flight): View {
   return { from: add(add(at, offset), [0, lift, 0]), at };
 }
 
-/** Goes a part of the way that is left, from 0 to 1. */
-export function fly(now: Flight, goal: Flight, part: number): Flight {
+/** Goes a part of the way that is left. The shorter that is, the shorter the next step. */
+export function fly(now: Flight, goal: Flight, seconds: number): Flight {
   const turn = goal.distance < 0.01 ? 0 : goal.angle - now.angle; // the star is in every direction
   const around = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
   const left = distance(viewOf(now).at, viewOf(goal).at);
+  const part = 1 - Math.exp((-FLY_SPEED * seconds) / (1 + left / FAR));
   return {
     distance: now.distance + (goal.distance - now.distance) * part,
     angle: now.angle + around * part,

@@ -5,13 +5,14 @@ import { system, type BodySpec, type SurfaceName } from '../data/system';
 import { isStanding } from '../loop/state';
 import type { World } from '../loop/world';
 import type { Faded } from './Focus';
-import { SUN_DIRECTION } from './Lights';
+import { SUN_DIRECTION } from './sun';
 import { NOISE, noiseUniforms } from './noise';
 
 /** Planets with air around them: its colour, and how thick it looks. The Moon has none. */
 const AIR: Partial<Record<SurfaceName, { colour: string; strength: number }>> = {
   earth: { colour: '#7FB2FF', strength: 0.75 },
-  venus: { colour: '#E9DCC6', strength: 0.22 },
+  jupiter: { colour: '#D9C7B0', strength: 0.12 },
+  saturn: { colour: '#E3D2AE', strength: 0.1 },
   mars: { colour: '#D9A08E', strength: 0.1 },
   pluto: { colour: '#9CC3EE', strength: 0.16 }, // a thin blue haze, seen by New Horizons
 };

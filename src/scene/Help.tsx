@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { system } from '../data/system';
-import type { Statuses } from '../loop/reconcile';
+import { system, type BodySpec } from '../data/system';
+import { statusAtRest, type Statuses } from '../loop/reconcile';
 import { MODIFIER } from './trigger';
 
 const Key = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
@@ -55,7 +55,7 @@ export function Help({ exploring }: { exploring: boolean }) {
 
 /** Reacts to what you just broke. */
 export function Mood({ statuses }: { statuses: Statuses }) {
-  const isBroken = ({ id }: { id: string }) => statuses[id] !== 'Healthy';
+  const isBroken = (spec: BodySpec) => statuses[spec.id] !== statusAtRest(spec);
   const star = system.find((spec) => spec.orbit === null)!;
   if (isBroken(star)) return <p className="mood">You broke everything. Give it a moment.</p>;
   if (system.some(isBroken)) return <p className="mood">Ouch. Watch it fix itself.</p>;

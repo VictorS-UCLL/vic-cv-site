@@ -6,7 +6,7 @@ import { skillGroups, type Skill } from './skills';
 /** Real moons of the Earth, Mars, Jupiter and Saturn. */
 export type MoonName = 'moon' | 'phobos' | 'io' | 'europa' | 'ganymede' | 'mimas' | 'tethys' | 'dione' | 'iapetus';
 /** What a body looks like from the outside. See src/scene/surface.ts. */
-export type SurfaceName = 'star' | 'earth' | 'mars' | 'pluto' | 'venus' | MoonName;
+export type SurfaceName = 'star' | 'mercury' | 'earth' | 'mars' | 'jupiter' | 'saturn' | 'neptune' | 'pluto' | MoonName;
 
 export interface BodySpec {
   id: string;
@@ -33,6 +33,13 @@ export interface BodySpec {
   } | null;
   /** Only a moon has this: the body it circles. A planet circles the star. */
   moonOf?: string;
+  /**
+   * For a project that is still being built: how much of its planet there should be, from 0 to 1. The
+   * printer keeps working on it. Leave it out when the project is done.
+   */
+  printed?: number;
+  /** How far its rings reach, in times its own radius. */
+  rings?: number;
 }
 
 // From the star outwards. The projects in cv.ts are in the same order.
@@ -49,15 +56,27 @@ const starAndPlanets: BodySpec[] = [
     orbit: null,
   },
   {
+    id: 'cloud-ops',
+    name: 'Cloud Ops',
+    wave: 1,
+    radius: 0.55,
+    layers: 18,
+    wedges: 18,
+    surface: 'mercury', // the closest one to vicLab, in space and in what it is about
+    colour: '#6E6258',
+    orbit: { radius: 3.4, periodSeconds: 60, startAngle: 2.2 },
+    printed: 0.75,
+  },
+  {
     id: 'leuven-airlines',
     name: 'Leuven Airlines',
     wave: 1,
-    radius: 0.95,
+    radius: 0.85,
     layers: 24,
     wedges: 26,
     surface: 'earth', // the project is about GPS tracking
     colour: '#6B6259',
-    orbit: { radius: 4.4, periodSeconds: 72, startAngle: 0.35 },
+    orbit: { radius: 6, periodSeconds: 90, startAngle: 0.35 },
   },
   {
     id: 'dotquest',
@@ -68,29 +87,42 @@ const starAndPlanets: BodySpec[] = [
     wedges: 18,
     surface: 'mars',
     colour: '#7D3B2E',
-    orbit: { radius: 7.22, periodSeconds: 112, startAngle: 2.7 },
+    orbit: { radius: 8.62, periodSeconds: 122, startAngle: 1.5 },
   },
   {
     id: 'ai-applications',
     name: 'AI Applications',
     wave: 1,
-    radius: 0.75,
-    layers: 21,
-    wedges: 21,
-    surface: 'venus', // always hidden behind clouds, like this project behind its NDA
-    colour: '#7D6B52',
-    orbit: { radius: 9.65, periodSeconds: 152, startAngle: 3.9 },
+    radius: 1,
+    layers: 26,
+    wedges: 27,
+    surface: 'jupiter', // all you ever see of it is clouds, like this project behind its NDA
+    colour: '#7D6B58',
+    orbit: { radius: 11.26, periodSeconds: 160, startAngle: 3.9 },
   },
   {
     id: 'nasa-space-apps',
     name: 'NASA Space Apps',
     wave: 1,
-    radius: 0.7,
+    radius: 0.72,
+    layers: 21,
+    wedges: 21,
+    surface: 'saturn', // its rings and moons were photographed by NASA
+    colour: '#85775F',
+    orbit: { radius: 14.42, periodSeconds: 200, startAngle: 5.6 },
+    rings: 2.3,
+  },
+  {
+    id: 'ticketing',
+    name: 'Ticketing',
+    wave: 1,
+    radius: 0.68,
     layers: 20,
     wedges: 20,
-    surface: 'moon', // the project is about fire safety on a Moon base
-    colour: '#77757A',
-    orbit: { radius: 12, periodSeconds: 196, startAngle: 5.6 },
+    surface: 'neptune',
+    colour: '#41506E',
+    orbit: { radius: 17.26, periodSeconds: 245, startAngle: 2.15 },
+    printed: 0.55,
   },
   {
     id: 'junior-workplace',
@@ -101,7 +133,7 @@ const starAndPlanets: BodySpec[] = [
     wedges: 15,
     surface: 'pluto', // the farthest one. It has five moons, like this project has five skills
     colour: '#6E5548',
-    orbit: { radius: 14, periodSeconds: 240, startAngle: 0.5 },
+    orbit: { radius: 19.24, periodSeconds: 290, startAngle: 0.5 },
   },
 ];
 
@@ -129,7 +161,7 @@ function moonsOf(planet: BodySpec): BodySpec[] {
   const skills = skillGroups.flatMap((group) => group.skills).filter(({ usedIn }) => usedIn.includes(planet.id));
   const sizeOf = ({ moon }: Skill) => (0.084 + 0.072 * planet.radius) * MOON_SIZES[moon];
   const moons: BodySpec[] = [];
-  let taken = 1.2 * planet.radius; // everything closer than this is in use
+  let taken = Math.max(1.2, planet.rings ?? 0) * planet.radius; // everything closer than this is in use
 
   for (let i = 0; i < skills.length; i += 2) {
     const pair = skills.slice(i, i + 2);
