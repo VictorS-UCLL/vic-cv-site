@@ -17,6 +17,9 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>vicLab</title>
+    {/* Every link opens in a new tab, also ones that are added later, so this page stays open.
+        Links that stay on this page need target="_self". */}
+    <base target="_blank" />
     <meta name="description" content={cv.line} />
     <meta name="theme-color" content="#000000" />
     <link
@@ -36,10 +39,10 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
   <body>
     <main id="cv">
       <nav aria-label="Parts of this page">
-        <a href="#about">About</a>
-        <a href="#projects">Projects</a>
-        <a href="#skills">Skills</a>
-        <a href="#education">Education</a>
+        <a href="#about" target="_self">About</a>
+        <a href="#projects" target="_self">Projects</a>
+        <a href="#skills" target="_self">Skills</a>
+        <a href="#education" target="_self">Education</a>
       </nav>
 
       <header>
