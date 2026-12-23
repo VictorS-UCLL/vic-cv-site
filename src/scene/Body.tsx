@@ -56,8 +56,8 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
   // One mesh per ring, because the pieces of a ring share a shape.
   const meshes = useRef<InstancedMesh[]>([]);
   const [calm] = useState(wantsLessMotion);
-  // Every moon starts at another hour of its day, so you see another side of each.
-  const days = useRef(spec.moonOf ? spec.orbit!.startAngle / (2 * Math.PI) : 0);
+  // A moon starts with the middle of its map towards its planet.
+  const days = useRef(spec.moonOf ? -spec.orbit!.startAngle / (2 * Math.PI) - 0.25 : 0);
   /** While the mouse is down: where it went down, and from there to the middle of the body. */
   const grip = useRef<{ x: number; y: number; toCentre: Vec3; hand: Hand }>(null);
   /** True when a finger was held down. The browser may still call that a click afterwards. */

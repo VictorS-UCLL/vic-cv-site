@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, type RefObject } from 'react';
 import { Vector3 } from 'three';
-import { moonDistance, system } from '../data/system';
+import { moonReach, system } from '../data/system';
 import { isLost } from '../loop/blackHole';
 import { hasPieces } from '../loop/state';
 import type { World } from '../loop/world';
@@ -91,10 +91,8 @@ export function Labels({ world, buttons, region, lookAt }: Props) {
         const y = middle.y + down * gap + (clamp(down * 1.8, -1, 1) * LINE_HEIGHT) / 2;
         under = { ...middle, x, y: y - LINE_HEIGHT / 2 - 5 };
       } else {
-        // Below its moons, and up close also below their names. From far away the star is an
-        // exception: there, its name would be in the way of the nearest planet.
-        const isFarStar = !spec.orbit && lookAt !== id;
-        const goal = isFarStar ? radius * 1.12 : moonDistance(spec) * (lookAt === id ? 1.2 : 1);
+        // Below its moons, and up close also below their names.
+        const goal = moonReach(id) * (lookAt === id ? 1.1 : 0.9);
         const before = drops.current.get(id) ?? goal;
         const drop = before + (goal - before) * Math.min(elapsed * DROP_SPEED, 1);
         drops.current.set(id, drop);

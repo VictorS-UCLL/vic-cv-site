@@ -9,7 +9,7 @@
 // Every point remembers where on the planet it belongs, so a piece that flies off takes its part
 // of the map with it.
 
-import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, type Texture } from 'three';
+import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Texture } from 'three';
 import type { BodySpec, SurfaceName } from '../data/system';
 import { NOISE } from './noise';
 import type { TextureName, Textures } from './textures';
@@ -24,8 +24,10 @@ interface Look {
   tilt: number;
   /** The longitude that faces the camera at the start, in degrees east. */
   facing: number;
-  /** Seconds for one turn around its axis. */
+  /** Seconds for one turn around its axis. A moon has none of its own, see `day` in createSurface. */
   day: number;
+  /** How long it is in every direction, for one that isn't round. The last one points to its planet. */
+  stretch?: [number, number, number];
   /** GLSL that sets the colour of the outside and which way it faces. */
   paint: string;
 }
@@ -36,6 +38,9 @@ const relief = (brightness: number) => /* glsl */ `
   vec2 slope = (extraHere.rg - 0.502) * 2.0;
   facing = normalize(outwards - (east * slope.x + north * slope.y) * 1.15);
 `;
+
+/** Only the photo. The craters in it already have their own shadows. */
+const photo = (name: TextureName): Look => ({ maps: [name], tilt: 0, facing: 0, day: 0, paint: 'diffuseColor.rgb = groundHere * 1.5;' });
 
 const LOOKS: Record<SurfaceName, Look> = {
   earth: {
@@ -57,6 +62,15 @@ const LOOKS: Record<SurfaceName, Look> = {
   moon: { maps: ['moon', 'moon-slopes'], tilt: 6.7, facing: -8, day: 420, paint: relief(1.9) },
   mercury: { maps: ['mercury'], tilt: 0, facing: 40, day: 340, paint: 'diffuseColor.rgb = pow(groundHere * 1.5, vec3(1.3));' },
   venus: { maps: ['venus'], tilt: 3, facing: 0, day: 180, paint: 'diffuseColor.rgb = pow(groundHere, vec3(1.25)) * 0.75;' },
+  ganymede: photo('ganymede'),
+  io: photo('io'),
+  europa: photo('europa'),
+  iapetus: photo('iapetus'),
+  dione: photo('dione'),
+  tethys: photo('tethys'),
+  mimas: photo('mimas'),
+  // The real one is 26 by 23 by 18 km. It is too light to pull itself into a ball.
+  phobos: { ...photo('phobos'), stretch: [1.03, 0.82, 1.17] },
   star: {
     tilt: 7,
     facing: 0,
@@ -89,7 +103,12 @@ const LOOKS: Record<SurfaceName, Look> = {
 const BEND = /* glsl */ `
   uniform float bodyRadius;
   uniform float ragged;
+  uniform mat3 globe;
+  uniform vec3 stretch;
   ${NOISE}
+  // Everything is worked out for a perfect ball. This makes it longer or shorter at the very end,
+  // along the directions of its own map, so the shape turns together with the photo on it.
+  vec3 stretched(vec3 spot) { return transpose(globe) * (stretch * (globe * spot)); }
   #ifdef USE_INSTANCING
     attribute vec3 rest; // of each piece: height of its layer, thickness of its layer, turn
     attribute float hot; // 1 when it was just printed, 0 when it is cold
@@ -128,21 +147,22 @@ const PLACE_NORMAL = /* glsl */ `
     vec3 onward = vec3(-sin(turned), 0.0, -cos(turned));
     objectNormal = skin > 0.5 ? normalize(bend(position)) : normal.x * outward + vec3(0.0, normal.y, 0.0) + normal.z * onward;
   #endif
+  objectNormal = normalize(transpose(globe) * (globe * objectNormal / stretch));
 `;
 
 const PLACE = /* glsl */ `
   #ifdef USE_INSTANCING
-    vec3 transformed = bend(position);
+    atRest = bend(position);
     isSkin = skin;
     heat = hot;
     toView = mat3(modelViewMatrix) * mat3(instanceMatrix);
   #else
-    vec3 transformed = position;
+    atRest = position;
     isSkin = 1.0;
     heat = 0.0;
     toView = mat3(modelViewMatrix);
   #endif
-  atRest = transformed;
+  vec3 transformed = stretched(atRest);
   facingAtRest = objectNormal;
 `;
 
@@ -233,6 +253,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     bodyRadius: { value: spec.radius },
     layerHeight: { value: (2 * spec.radius) / spec.layers },
     globe: { value: new Matrix3() },
+    stretch: { value: new Vector3(...(look.stretch ?? [1, 1, 1])) },
     groundMap: { value: map(look.maps?.[0]) },
     extraMap: { value: map(look.maps?.[1]) },
     rockColour: { value: new Color(spec.colour) },
@@ -247,7 +268,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
   };
 
   const material = new MeshStandardMaterial();
-  material.customProgramCacheKey = () => spec.surface; // one shader per kind of surface
+  material.customProgramCacheKey = () => look.paint; // one shader for all surfaces that are painted alike
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     let vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}\n${SHARED}`);
@@ -266,7 +287,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
   shadow.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}`);
-    shader.vertexShader = insert(vertex, 'begin_vertex', 'vec3 transformed = bend(position);');
+    shader.vertexShader = insert(vertex, 'begin_vertex', 'vec3 transformed = stretched(bend(position));');
   };
 
   const tilt = new Matrix4().makeRotationZ((look.tilt * Math.PI) / 180);
@@ -280,6 +301,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
       spin.makeRotationY((look.facing * Math.PI) / 180 - days * 2 * Math.PI);
       uniforms.globe.value.setFromMatrix4(spin.multiply(tilt));
     },
-    day: look.day,
+    /** A moon always shows its planet the same side, like ours does: a day is as long as an orbit. */
+    day: spec.moonOf ? -spec.orbit!.periodSeconds : look.day,
   };
 }

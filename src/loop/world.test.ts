@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { system, type BodySpec } from '../data/system';
+import { moonReach, system, type BodySpec } from '../data/system';
 import { skillGroups } from '../data/skills';
 import { isLost } from './blackHole';
 import { fracture } from './debris';
 import { holdBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
 import { pieceShapes } from './pieces';
+import { orbitPosition } from './state';
 import { distance, length, scale, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
@@ -245,7 +246,7 @@ describe('when the star goes down', () => {
 });
 
 describe('moons', () => {
-  const [moon, ...others] = moons;
+  const [moon] = moons;
 
   test('there is one for every skill that was used in a project', () => {
     expect(moons.map((spec) => spec.name)).toContain('Kubernetes');
@@ -304,16 +305,32 @@ describe('moons', () => {
   });
 
   test('nothing ever flies through a planet', () => {
-    // How close to the star, and how far from it, the moons of a planet can get.
-    const reach = (spec: BodySpec) => Math.max(...system.filter((m) => m.moonOf === spec.id).map((m) => m.orbit!.radius + m.radius));
     for (const spec of [star, ...planets]) {
       for (const other of planets) {
         if (other === spec) continue;
         const apart = Math.abs((spec.orbit?.radius ?? 0) - other.orbit!.radius);
-        expect(apart - other.radius).toBeGreaterThan(reach(spec));
+        expect(apart - other.radius).toBeGreaterThan(moonReach(spec.id));
       }
     }
-    expect(others.length).toBeGreaterThan(0);
+  });
+
+  test('two moons of the same planet never touch', () => {
+    for (const a of system) {
+      for (const b of system.filter((other) => other.moonOf && other.moonOf === a.moonOf && other.id > a.id)) {
+        for (let time = 0; time < 400; time += 0.5) {
+          const gap = distance(orbitPosition(a, time), orbitPosition(b, time));
+          expect(gap).toBeGreaterThan(a.radius + b.radius);
+        }
+      }
+    }
+  });
+
+  test('the moons of a planet are all different, in looks and in size', () => {
+    for (const spec of [star, ...planets]) {
+      const own = system.filter((moon) => moon.moonOf === spec.id);
+      expect(new Set(own.map((moon) => moon.surface)).size).toBe(own.length);
+      expect(new Set(own.map((moon) => moon.radius)).size).toBe(own.length);
+    }
   });
 });
 

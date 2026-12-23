@@ -2,7 +2,9 @@
 
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
-const names = ['sky', 'earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'mercury', 'venus'] as const;
+const planets = ['earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'mercury', 'venus'] as const;
+const moons = ['phobos', 'io', 'europa', 'ganymede', 'mimas', 'tethys', 'dione', 'iapetus'] as const;
+const names = ['sky', ...planets, ...moons] as const;
 export type TextureName = (typeof names)[number];
 export type Textures = Record<TextureName, Texture>;
 
@@ -29,7 +31,7 @@ async function load(name: TextureName, size: string): Promise<Texture> {
 
 let loading: Promise<Textures> | undefined;
 
-/** Loads everything once. A small screen gets small pictures: about 1 MB instead of 6. */
+/** Loads everything once. A small screen gets small pictures: about 1.3 MB instead of 7. */
 export function loadTextures(): Promise<Textures> {
   const size = matchMedia('(max-width: 60rem)').matches ? '-small' : '';
   loading ??= Promise.all(names.map(async (name) => [name, await load(name, size)] as const)).then(

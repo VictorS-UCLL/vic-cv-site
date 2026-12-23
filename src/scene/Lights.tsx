@@ -17,7 +17,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 
 /** Where the main light stands. */
-const SUN: [number, number, number] = [-13.3, 10.5, 6.3];
+const SUN: [number, number, number] = [-15.9, 12.5, 7.5];
 export const SUN_DIRECTION = new Vector3(...SUN).normalize();
 
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
@@ -70,18 +70,19 @@ function MainLight({ world }: { world: World }) {
   return (
     <directionalLight
       ref={light}
-      // The box around it is just big enough for all orbits.
+      // The box around it is just big enough for all orbits. It sees them from the side, so they
+      // take up less height than width.
       position={SUN}
       intensity={3.4}
       color="#FFFAF4"
       castShadow
       shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-13.5}
-      shadow-camera-right={13.5}
-      shadow-camera-top={13.5}
-      shadow-camera-bottom={-13.5}
+      shadow-camera-left={-16}
+      shadow-camera-right={16}
+      shadow-camera-top={11}
+      shadow-camera-bottom={-11}
       shadow-camera-near={1}
-      shadow-camera-far={33}
+      shadow-camera-far={39}
       shadow-radius={3}
       shadow-normalBias={0.05}
     />
@@ -146,7 +147,7 @@ function StarLight({ world }: { world: World }) {
 
     // One flash that lights the planets from the inside out. Skipped with reduced motion.
     const flash = calm || !blackHole ? 0 : 160 * Math.exp(-blackHole.age * 5);
-    light.current.intensity = 18 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
+    light.current.intensity = 22 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
   });
   // It gets weaker with distance. Real light has a decay of 2, but then the outer planets get nothing.
   return <pointLight ref={light} color="#FF8468" decay={1.5} />;

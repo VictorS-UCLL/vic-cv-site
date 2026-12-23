@@ -157,6 +157,48 @@ async function venus() {
   await save('venus', clouds, WIDTH, HEIGHT, 68);
 }
 
+/** Colours for a black and white photo: `dark` where it is black, `light` where it is white. */
+const between = (dark, light) => (r) => dark.map((c, i) => c + (light[i] - c) * (r / 255));
+/** The Cassini photos show infrared and ultraviolet as colours. Your eyes would see far less. */
+const asYouSeeIt = (bright, contrast) => (r, g, b) => {
+  const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+  return [r, g, b].map((c) => (c * 0.3 + grey * 0.7 - 120) * contrast + bright);
+};
+
+const MOONS = {
+  ganymede: between([38, 31, 26], [205, 196, 184]),
+  europa: between([62, 34, 22], [226, 219, 206]),
+  io: (r, g, b) => {
+    const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    return [r, g, b].map((c) => (c * 0.72 + grey * 0.28) * 0.95);
+  },
+  phobos: (r) => [1, 0.92, 0.84].map((tint) => ((r - 120) * 1.7 + 98) * tint),
+  dione: asYouSeeIt(150, 1.25),
+  tethys: asYouSeeIt(165, 1.35),
+  mimas: asYouSeeIt(140, 1.35),
+  iapetus: asYouSeeIt(138, 1), // its dark side is as black as space, so no more contrast here
+};
+
+/** The moons are small on the screen, so small pictures are enough. */
+async function moons() {
+  const [width, height] = [1024, 512];
+  for (const [name, paint] of Object.entries(MOONS)) {
+    const data = await pixels(`${name}/${name}.jpg`, 3, width, height);
+    // Nobody has photographed the poles of Io, and they are black in the map. Every column
+    // continues there with the last colour it has.
+    for (let x = 0; name === 'io' && x < width; x++) {
+      for (const step of [1, -1]) {
+        const edge = step === 1 ? 0 : height - 1;
+        let y = edge;
+        while (data[(y * width + x) * 3] < 60 && Math.abs(y - edge) < height / 5) y += step;
+        y += 3 * step; // the first pixels next to the black are darker too
+        for (let gap = edge; gap !== y; gap += step) data.copy(data, (gap * width + x) * 3, (y * width + x) * 3, (y * width + x) * 3 + 3);
+      }
+    }
+    await save(name, repaint(data, paint), width, height, 58);
+  }
+}
+
 /** Small round pictures for the page itself, so it looks right without the 3D scene as well. */
 async function icons() {
   const size = 112;
@@ -199,7 +241,7 @@ async function icons() {
   });
 }
 
-const all = { sky, earth, mars, moon, mercury, venus };
+const all = { sky, earth, mars, moon, mercury, venus, moons };
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

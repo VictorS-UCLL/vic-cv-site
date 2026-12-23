@@ -1,9 +1,13 @@
 // The skills on the CV. The page lists them, and src/data/system.ts makes a moon of each one, for
 // every project where I used it.
 
+import type { MoonName } from './system';
+
 export interface Skill {
   name: string;
-  /** The bodies of those projects. Only what the text of the project in cv.ts also says. */
+  /** The real moon it looks like. The moons of one planet are all different. */
+  moon: MoonName;
+  /** The bodies of the projects where I used it. Only what is true: every one shows on the page. */
   usedIn: string[];
 }
 
@@ -11,44 +15,44 @@ export const skillGroups: { name: string; skills: Skill[] }[] = [
   {
     name: 'Cloud',
     skills: [
-      { name: 'Kubernetes', usedIn: ['viclab', 'leuven-airlines'] },
-      { name: 'OpenShift (OKD)', usedIn: ['leuven-airlines', 'dotquest'] },
-      { name: 'Docker', usedIn: ['junior-workplace'] },
-      { name: 'Talos Linux', usedIn: ['viclab'] },
-      { name: 'Linux', usedIn: ['viclab'] },
+      { name: 'Kubernetes', moon: 'europa', usedIn: ['viclab', 'leuven-airlines'] },
+      { name: 'OpenShift (OKD)', moon: 'ganymede', usedIn: ['leuven-airlines', 'dotquest'] },
+      { name: 'Docker', moon: 'dione', usedIn: ['junior-workplace'] },
+      { name: 'Talos Linux', moon: 'io', usedIn: ['viclab'] },
+      { name: 'Linux', moon: 'mimas', usedIn: ['viclab'] },
     ],
   },
   {
     name: 'DevOps',
     skills: [
-      { name: 'Argo CD', usedIn: ['viclab'] },
-      { name: 'GitOps', usedIn: ['viclab'] },
-      { name: 'GitHub Actions', usedIn: ['leuven-airlines', 'dotquest', 'ai-applications'] },
-      { name: 'QA and testing', usedIn: ['dotquest'] },
+      { name: 'Argo CD', moon: 'iapetus', usedIn: ['viclab'] },
+      { name: 'GitOps', moon: 'phobos', usedIn: ['viclab'] },
+      { name: 'GitHub Actions', moon: 'moon', usedIn: ['leuven-airlines', 'dotquest', 'ai-applications'] },
+      { name: 'QA and testing', moon: 'tethys', usedIn: ['dotquest'] },
     ],
   },
   {
     name: 'Software',
     skills: [
-      { name: 'Java', usedIn: ['junior-workplace'] },
-      { name: 'Spring Boot', usedIn: ['leuven-airlines', 'junior-workplace'] },
-      { name: 'Maven', usedIn: ['junior-workplace'] },
-      { name: 'REST APIs', usedIn: ['junior-workplace'] },
-      { name: 'PostgreSQL', usedIn: ['leuven-airlines'] },
-      { name: 'Flyway', usedIn: ['leuven-airlines'] },
-      { name: 'Next.js', usedIn: [] },
+      { name: 'Java', moon: 'ganymede', usedIn: ['junior-workplace'] },
+      { name: 'Spring Boot', moon: 'iapetus', usedIn: ['leuven-airlines', 'junior-workplace'] },
+      { name: 'Maven', moon: 'phobos', usedIn: ['junior-workplace'] },
+      { name: 'REST APIs', moon: 'tethys', usedIn: ['junior-workplace'] },
+      { name: 'PostgreSQL', moon: 'dione', usedIn: ['leuven-airlines'] },
+      { name: 'Flyway', moon: 'phobos', usedIn: ['leuven-airlines'] },
+      { name: 'Next.js', moon: 'io', usedIn: ['dotquest'] },
     ],
   },
   {
     name: 'Applied AI',
     skills: [
-      { name: 'Python', usedIn: ['ai-applications'] },
-      { name: 'PyTorch', usedIn: ['ai-applications'] },
-      { name: 'Computer vision', usedIn: ['ai-applications'] },
-      { name: 'Small language models', usedIn: ['dotquest', 'nasa-space-apps'] },
-      { name: 'Ollama', usedIn: ['dotquest'] },
-      { name: 'Embedding models', usedIn: ['nasa-space-apps'] },
-      { name: 'Semantic search', usedIn: ['nasa-space-apps'] },
+      { name: 'Python', moon: 'europa', usedIn: ['ai-applications'] },
+      { name: 'PyTorch', moon: 'io', usedIn: ['ai-applications'] },
+      { name: 'Computer vision', moon: 'ganymede', usedIn: ['ai-applications'] },
+      { name: 'Small language models', moon: 'iapetus', usedIn: ['dotquest', 'nasa-space-apps'] },
+      { name: 'Ollama', moon: 'mimas', usedIn: ['dotquest'] },
+      { name: 'Embedding models', moon: 'mimas', usedIn: ['nasa-space-apps'] },
+      { name: 'Semantic search', moon: 'dione', usedIn: ['nasa-space-apps'] },
     ],
   },
 ];

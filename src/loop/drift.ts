@@ -18,7 +18,7 @@ const SLOWEST_RETURN = 0.25;
 /** Closer than this it simply coasts along, and there is nothing to do. */
 const ON_ORBIT = 1e-6;
 /** You can drag a planet this far from the star. Further out it would leave the picture. */
-const FURTHEST = 15;
+const FURTHEST = 17.5;
 /** A planet that was thrown softly loses this much of its speed. Higher stops it sooner. */
 const BRAKES = 4;
 

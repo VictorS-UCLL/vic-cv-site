@@ -133,9 +133,9 @@ export default function Scene() {
           {system.map((spec) => (
             <Air key={spec.id} world={world} spec={spec} />
           ))}
-          {/* From far away you wouldn't see the tiny nozzles over the moons, so they aren't there. */}
+          {/* Only the star and the planets have a nozzle. A moon is printed too, but without one. */}
           {system
-            .filter(({ moonOf }) => !moonOf || moonOf === lookAt)
+            .filter(({ moonOf }) => !moonOf)
             .map((spec) => (
               <Nozzle key={spec.id} world={world} spec={spec} />
             ))}

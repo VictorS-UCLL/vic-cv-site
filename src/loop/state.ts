@@ -94,16 +94,17 @@ export interface ActualState {
   shock: { at: number; strength: number };
 }
 
-/** The orbits of moons lean over by this angle, so you see all the way round them. */
-const MOON_TILT = 0.3;
-
 /** The place on its orbit, measured from the body in the middle of that orbit. */
 export function orbitPosition(spec: BodySpec, time: number): Vec3 {
   if (!spec.orbit) return [0, 0, 0];
-  const angle = spec.orbit.startAngle + (time / spec.orbit.periodSeconds) * 2 * Math.PI;
-  const x = Math.cos(angle) * spec.orbit.radius;
-  const z = Math.sin(angle) * spec.orbit.radius;
-  return spec.moonOf ? [x, -z * Math.sin(MOON_TILT), z * Math.cos(MOON_TILT)] : [x, 0, z];
+  const { radius, periodSeconds, startAngle, tilt = { angle: 0, towards: 0 } } = spec.orbit;
+  const turned = startAngle + (time / periodSeconds) * 2 * Math.PI;
+  // First a flat circle, then lean it over around the x axis, then turn that around the y axis.
+  const x = Math.cos(turned) * radius;
+  const z = Math.sin(turned) * radius * Math.cos(tilt.angle);
+  const y = -Math.sin(turned) * radius * Math.sin(tilt.angle);
+  const [cos, sin] = [Math.cos(tilt.towards), Math.sin(tilt.towards)];
+  return [x * cos - z * sin, y, x * sin + z * cos];
 }
 
 /** Where a body belongs right now. For a moon that is next to its planet, wherever the planet is. */

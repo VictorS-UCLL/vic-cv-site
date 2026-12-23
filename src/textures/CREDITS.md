@@ -15,4 +15,6 @@ of the page has to stay: two of the licences ask for it.
 | `venus` | [4k Venus atmosphere](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_4k_venus_atmosphere.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `mars-slopes` | [MOLA heights, megt90n000eb](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) | NASA | Public domain |
 | `moon`, `moon-slopes` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | NASA's Scientific Visualization Studio | Public domain |
+| `ganymede`, `europa`, `io`, `phobos` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) | NASA | Public domain |
+| `dione`, `iapetus`, `mimas`, `tethys` | Cassini color maps [PIA18434](https://photojournal.jpl.nasa.gov/catalog/PIA18434), [PIA18436](https://photojournal.jpl.nasa.gov/catalog/PIA18436), [PIA18437](https://photojournal.jpl.nasa.gov/catalog/PIA18437), [PIA18439](https://photojournal.jpl.nasa.gov/catalog/PIA18439) | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute | Public domain |
 | `icon-*` | Small views of the files above. The star is worked out by the script | | |

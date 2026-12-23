@@ -8,7 +8,7 @@ import { wantsLessMotion } from './motion';
 
 /** How far above the work a full-size nozzle appears and disappears. */
 const LIFT = 1.1;
-/** Bodies smaller than this get a smaller nozzle, or it would hide what it is printing. */
+/** Planets smaller than this get a smaller nozzle, or it would hide what it is printing. */
 const FULL_SIZE_FROM = 0.7;
 /** Turned a little, so you see both the fan and the cooler behind it. */
 const TURN = 0.62;
