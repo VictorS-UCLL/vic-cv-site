@@ -5,7 +5,7 @@ import type { Chunk } from './state';
 import { add, cross, distance, dot, length, scale, subtract, unit, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
-const planet = system.find((spec) => spec.orbit !== null)!;
+const planet = system.find((spec) => spec.id === 'leuven-airlines')!;
 const R = planet.radius;
 
 /** Launches a meteor and runs until `done`. */

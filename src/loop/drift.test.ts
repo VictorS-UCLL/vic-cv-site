@@ -7,7 +7,7 @@ import { distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
 const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
-const planet = planets[0];
+const planet = planets.find((spec) => spec.id === 'leuven-airlines')!;
 
 const offOrbit = (world: World, spec = planet) =>
   distance(world.actual.bodies[spec.id].position, orbitPosition(spec, world.actual.time));
@@ -79,7 +79,7 @@ describe('dragging a planet', () => {
 
   test('a planet that comes by pushes the one you hold aside', () => {
     const world = createWorld(system);
-    const ahead = orbitPosition(planets[1], 8); // where the next planet will be in 8 seconds
+    const ahead = orbitPosition(planets[2], 8); // where the next planet will be in 8 seconds
     holdBody(world, planet.id, ahead);
     run(world, 16, () => expectNoOverlap(world));
   });

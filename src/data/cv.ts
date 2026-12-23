@@ -33,6 +33,7 @@ export const cv = {
     when: 'Graduating October 2027',
   },
   also: 'I run small-scale 3D printing projects, from product design to finished object.',
+  // From vicLab outwards, in the same order as the planets. So scrolling is one journey.
   projects: [
     {
       bodyId: 'viclab',
@@ -51,6 +52,25 @@ export const cv = {
         ],
       ],
       links: [{ text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' }],
+    },
+    {
+      bodyId: 'junior-workplace',
+      name: 'Junior Workplace',
+      when: 'Sep 2025 – Jan 2026',
+      summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
+      details:
+        'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
+      story: [
+        "A full-stack web platform, developed in UCLL's Junior Workplace course in collaboration with senior students and an external company, BuildBase.",
+        'I contributed to the backend and took part in the CI/CD process:',
+        [
+          'Implemented features from user stories',
+          'Developed and tested REST API functionality in Java with Spring Boot and Maven',
+          'Worked in an Agile workflow, with OpenProject for sprint planning',
+          'Used GitHub for version control, pull requests and automated pipelines',
+          'Took part in the CI/CD process that builds Docker images and deploys the application in a containerized environment',
+        ],
+      ],
     },
     {
       bodyId: 'leuven-airlines',
@@ -131,25 +151,6 @@ export const cv = {
           'Labelling data, training models, and testing them on data they had never seen',
           'Experiments that somebody else can repeat, with fixed configurations',
           'A shared codebase with pull requests, and automated tests on each of them with GitHub Actions',
-        ],
-      ],
-    },
-    {
-      bodyId: 'junior-workplace',
-      name: 'Junior Workplace',
-      when: 'Sep 2025 – Jan 2026',
-      summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
-      details:
-        'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
-      story: [
-        "A full-stack web platform, developed in UCLL's Junior Workplace course in collaboration with senior students and an external company, BuildBase.",
-        'I contributed to the backend and took part in the CI/CD process:',
-        [
-          'Implemented features from user stories',
-          'Developed and tested REST API functionality in Java with Spring Boot and Maven',
-          'Worked in an Agile workflow, with OpenProject for sprint planning',
-          'Used GitHub for version control, pull requests and automated pipelines',
-          'Took part in the CI/CD process that builds Docker images and deploys the application in a containerized environment',
         ],
       ],
     },

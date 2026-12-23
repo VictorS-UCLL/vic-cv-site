@@ -35,6 +35,7 @@ export interface BodySpec {
   moonOf?: string;
 }
 
+// From the star outwards. The projects in cv.ts are in the same order.
 const starAndPlanets: BodySpec[] = [
   {
     id: 'viclab',
@@ -46,6 +47,17 @@ const starAndPlanets: BodySpec[] = [
     surface: 'star',
     colour: '#4A1410',
     orbit: null,
+  },
+  {
+    id: 'junior-workplace',
+    name: 'Junior Workplace',
+    wave: 1,
+    radius: 0.5,
+    layers: 16,
+    wedges: 16,
+    surface: 'mercury', // the first planet, for my first real project
+    colour: '#6E6258',
+    orbit: { radius: 3.6, periodSeconds: 60, startAngle: 2.6 },
   },
   {
     id: 'leuven-airlines',
@@ -90,17 +102,6 @@ const starAndPlanets: BodySpec[] = [
     surface: 'venus', // always hidden behind clouds, like this project behind its NDA
     colour: '#7D6B52',
     orbit: { radius: 14, periodSeconds: 240, startAngle: 3.9 },
-  },
-  {
-    id: 'junior-workplace',
-    name: 'Junior Workplace',
-    wave: 1,
-    radius: 0.5,
-    layers: 16,
-    wedges: 16,
-    surface: 'mercury', // the first planet, for my first real project
-    colour: '#6E6258',
-    orbit: { radius: 3.6, periodSeconds: 60, startAngle: 2.6 },
   },
 ];
 

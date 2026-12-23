@@ -12,7 +12,7 @@ import { createWorld, step, type World } from './world';
 
 const star = system.find((spec) => spec.orbit === null)!;
 const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
-const planet = planets[0];
+const planet = planets.find((spec) => spec.id === 'leuven-airlines')!;
 const moons = system.filter((spec) => spec.moonOf === planet.id);
 
 const missing = (world: World, id = planet.id) =>
