@@ -128,8 +128,10 @@ export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => p
  * True for a body that is all there, apart from a hole or two. It is printed from the bottom up, so
  * without its very last piece it isn't standing yet.
  */
-export const isStanding = ({ placedAt }: BodyState) =>
-  placedAt.at(-1) !== null && placedAt.filter((time) => time === null).length < 0.1 * placedAt.length;
+export function isStanding({ placedAt }: BodyState): boolean {
+  if (!placedAt.includes(null)) return true; // nearly always, and quick to find out
+  return placedAt.at(-1) !== null && placedAt.filter((time) => time === null).length < 0.1 * placedAt.length;
+}
 
 /** Numbers of the pieces that are still in place. */
 export const piecesInPlace = ({ placedAt }: BodyState) =>

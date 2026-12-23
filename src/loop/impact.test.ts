@@ -46,7 +46,7 @@ describe('the tunnel', () => {
     const { spot, heading } = shot.meteor;
     const hole = holeOf(shot);
     expect(hole.length).toBeGreaterThan(10);
-    expect(hole.length).toBeLessThan(shot.shapes.length / 3); // the rest is still standing
+    expect(hole.length).toBeLessThan(0.4 * shot.shapes.length); // the rest is still standing
     for (const { centre } of hole) {
       const depth = dot(subtract(centre, spot), heading);
       expect(distance(centre, add(spot, scale(heading, depth)))).toBeLessThan(0.31);

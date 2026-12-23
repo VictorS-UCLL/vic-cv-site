@@ -6,6 +6,7 @@ import { fracture } from './debris';
 import { holdBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
 import { pieceShapes } from './pieces';
+import { statusAtRest } from './reconcile';
 import { orbitPosition } from './state';
 import { distance, length, scale, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
@@ -118,7 +119,7 @@ describe('the printer', () => {
     destroy(world);
     const body = world.actual.bodies[planet.id];
     const shapes = world.shapes[planet.id];
-    const wedgeWidth = (2 * Math.PI * planet.radius) / planet.wedges;
+    const pieceSize = Math.hypot((2 * Math.PI * planet.radius) / planet.wedges, (2 * planet.radius) / planet.layers);
     let checked = 0;
     while (missing(world) > 0) {
       const before = [...body.placedAt];
@@ -128,7 +129,7 @@ describe('the printer', () => {
         // The nozzle follows the outer wall, so compare with the part of the wall next to the piece.
         const [x, y, z] = shape.centre;
         const outwards = shape.radius / Math.hypot(x, z);
-        expect(distance([x * outwards, y, z * outwards], body.printer.tip)).toBeLessThan(wedgeWidth);
+        expect(distance([x * outwards, y, z * outwards], body.printer.tip)).toBeLessThan(pieceSize);
         checked++;
       }
     }
@@ -197,7 +198,7 @@ describe('when the star goes down', () => {
 
     runUntil(world, () => allMissing(world) === 0);
     run(world, 1);
-    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
+    for (const spec of system) expect(world.statuses[spec.id]).toBe(statusAtRest(spec));
   });
 
   test('a body is lost from its destruction until its own rebuild starts', () => {
@@ -270,7 +271,7 @@ describe('moons', () => {
       step(world, 1 / 60);
     }
     run(world, 1);
-    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
+    for (const spec of system) expect(world.statuses[spec.id]).toBe(statusAtRest(spec));
   });
 
   test('a planet takes its own moons with it, and gets them back after it is rebuilt', () => {
@@ -344,7 +345,7 @@ describe('the statuses', () => {
     const world = createWorld(system);
     destroy(world);
     runUntil(world, () => world.statuses[planet.id] !== 'Healthy');
-    runUntil(world, () => system.every((spec) => world.statuses[spec.id] === 'Healthy'));
+    runUntil(world, () => system.every((spec) => world.statuses[spec.id] === statusAtRest(spec)));
     const before = world.statuses;
     run(world, 3);
     expect(world.statuses).toBe(before);

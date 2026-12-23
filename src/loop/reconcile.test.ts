@@ -136,3 +136,46 @@ describe('rebuild order', () => {
     expect(result.star).toBe('OutOfSync');
   });
 });
+
+describe('an unfinished planet', () => {
+  const unfinished: BodySpec = { ...planet, printed: 0.5 };
+  const topLayer = Array.from({ length: 24 }, (_, i) => 96 + i); // the last 24 of its 120 pieces
+  function quiet() {
+    const actual = createActualState([star, unfinished]);
+    actual.time = 100;
+    actual.bodies.planet.position = orbitPosition(unfinished, actual.time);
+    return actual;
+  }
+  const ask = (actual: ReturnType<typeof quiet>) => reconcile([star, unfinished], actual);
+
+  test('has only half of its layers, and is never done', () => {
+    const actual = quiet();
+    expect(actual.bodies.planet.placedAt.length).toBe(120);
+    const { actions, statuses } = ask(actual);
+    expect(statuses.planet).toBe('Progressing');
+    expect(actions.map((action) => action.type === 'print' && action.piece)).toEqual(topLayer);
+  });
+
+  test('goes on with the piece that was laid the longest ago', () => {
+    const actual = quiet();
+    for (const piece of [96, 97, 98]) actual.bodies.planet.placedAt[piece] = 99;
+    expect(ask(actual).actions[0]).toMatchObject({ piece: 99 });
+    expect(ask(actual).actions.at(-1)).toMatchObject({ piece: 98 });
+  });
+
+  test('is repaired first when something is missing', () => {
+    const actual = quiet();
+    actual.bodies.planet.placedAt[7] = null;
+    expect(ask(actual).actions).toEqual([{ type: 'print', bodyId: 'planet', piece: 7 }]);
+  });
+
+  test('does not keep others waiting', () => {
+    const later: BodySpec = { ...planet, id: 'later', wave: 2 };
+    const actual = createActualState([star, unfinished, later]);
+    actual.time = 100;
+    for (const spec of [unfinished, later]) actual.bodies[spec.id].position = orbitPosition(spec, actual.time);
+    actual.bodies.planet.placedAt[100] = actual.time; // the printer was just here
+    actual.bodies.later.placedAt[3] = null;
+    expect(reconcile([star, unfinished, later], actual).actions).toContainEqual({ type: 'print', bodyId: 'later', piece: 3 });
+  });
+});

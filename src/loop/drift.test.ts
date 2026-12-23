@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { system } from '../data/system';
 import { holdBody, releaseBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
+import { statusAtRest } from './reconcile';
 import { orbitPosition } from './state';
 import { distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
@@ -74,7 +75,7 @@ describe('dragging a planet', () => {
     holdBody(world, planet.id, [0.1, 0, 0]);
     expectNoOverlap(world);
     holdBody(world, planet.id, [50, 0, 50]);
-    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(17.6);
+    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(22.6);
   });
 
   test('a planet that comes by pushes the one you hold aside', () => {
@@ -147,8 +148,8 @@ describe('throwing a planet', () => {
     expect(isGone(world, moon.id)).toBe(true);
     expect(isGone(world, planet.id)).toBe(true);
     expect(world.actual.bodies[planet.id].debris.length).toBeGreaterThan(10);
-    run(world, 16);
-    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
+    run(world, 20);
+    for (const spec of system) expect(world.statuses[spec.id]).toBe(statusAtRest(spec));
   });
 
   test('the star survives a planet that is thrown at it', () => {

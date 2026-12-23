@@ -7,6 +7,7 @@
 // needs no special code.
 
 import type { BodySpec } from '../data/system';
+import { RINGS } from './pieces';
 import { COOLING_SECONDS, hasPieces, homeOf, type ActualState } from './state';
 import { distance, type Vec3 } from './vec';
 
@@ -48,6 +49,9 @@ export type Action = PrintAction | MoveAction;
 /** The status of every body, by id. */
 export type Statuses = Record<string, Status>;
 
+/** What a body reports when it has everything it should have. An unfinished planet is never done. */
+export const statusAtRest = (spec: BodySpec): Status => (spec.printed ? 'Progressing' : 'Healthy');
+
 export function reconcile(
   desired: BodySpec[],
   actual: ActualState,
@@ -57,7 +61,7 @@ export function reconcile(
 
   const isHealthy = (spec: BodySpec) =>
     actual.bodies[spec.id].placedAt.every(
-      (placedAt) => placedAt !== null && actual.time - placedAt >= COOLING_SECONDS,
+      (placedAt) => placedAt !== null && (spec.printed || actual.time - placedAt >= COOLING_SECONDS),
     );
   const unhealthy = desired.filter((spec) => !isHealthy(spec));
 
@@ -80,10 +84,10 @@ export function reconcile(
     if (canMove) actions.push({ type: 'move', bodyId: spec.id, to: home });
 
     const mustWait = unhealthy.some((other) => other.wave < spec.wave);
+    const isClear = drift === 0 && body.debris.length === 0 && !actual.blackHole;
     // Never print into flying debris or next to a black hole. The loop has no timer for this.
     // It looks again on every tick, and starts as soon as the space is clear.
-    const canPrint =
-      missing.length > 0 && drift === 0 && !mustWait && body.debris.length === 0 && !actual.blackHole;
+    const canPrint = missing.length > 0 && !mustWait && isClear;
 
     if (canPrint) {
       for (const piece of missing.slice(0, PIECES_AHEAD)) {
@@ -91,8 +95,17 @@ export function reconcile(
       }
     }
 
+    // An unfinished planet always has work: its top layer, over and over. The piece that was laid the
+    // longest ago is next, so the nozzle goes round and round.
+    if (spec.printed && missing.length === 0 && isClear) {
+      const laid = body.placedAt as number[];
+      const top = [...laid.keys()].slice(-spec.wedges * RINGS);
+      top.sort((a, b) => (laid[a] === laid[b] ? a - b : laid[a] - laid[b]));
+      for (const piece of top.slice(0, PIECES_AHEAD)) actions.push({ type: 'print', bodyId: spec.id, piece });
+    }
+
     if (missing.length > 0 || drift > 0) statuses[spec.id] = canPrint || canMove ? 'Progressing' : 'OutOfSync';
-    else statuses[spec.id] = unhealthy.includes(spec) ? 'Synced' : 'Healthy';
+    else statuses[spec.id] = unhealthy.includes(spec) ? 'Synced' : statusAtRest(spec);
   }
 
   return { actions, statuses };

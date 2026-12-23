@@ -20,7 +20,9 @@ export interface PieceShape {
   centre: Vec3;
 }
 
-export const pieceCount = (spec: BodySpec) => spec.layers * spec.wedges * RINGS;
+/** How many layers there should be. An unfinished planet has no top. */
+const printedLayers = ({ layers, printed = 1 }: BodySpec) => Math.round(layers * printed);
+export const pieceCount = (spec: BodySpec) => printedLayers(spec) * spec.wedges * RINGS;
 
 /**
  * All pieces of a body, numbered from the bottom layer up and around each layer.
@@ -31,7 +33,7 @@ export function pieceShapes(spec: BodySpec): PieceShape[] {
   const height = (2 * spec.radius) / spec.layers;
   const wedgeAngle = (2 * Math.PI) / spec.wedges;
 
-  for (let layer = 0; layer < spec.layers; layer++) {
+  for (let layer = 0; layer < printedLayers(spec); layer++) {
     const y = -spec.radius + (layer + 0.5) * height;
     // Pythagoras: how wide a sphere is at this height.
     const radius = Math.sqrt(spec.radius ** 2 - y ** 2);

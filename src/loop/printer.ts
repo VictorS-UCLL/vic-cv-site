@@ -12,6 +12,8 @@ import { add, distance, scale, type Vec3 } from './vec';
 /** Time to print a whole body, not counting the moves between gaps. */
 const FULL_PRINT_SECONDS = 9;
 const MOON_PRINT_SECONDS = 2.4;
+/** Time for one round over the top layer of an unfinished planet. It has no reason to hurry. */
+const AGAIN_SECONDS = 2.6;
 /** Time for one piece of a hole in the ground. A lot longer, or the repair would be over in a blink. */
 const PATCH_SECONDS = 0.2;
 /** Coming down before a print, and going up after it. */
@@ -30,7 +32,9 @@ export function runPrinter(body: BodyState, spec: BodySpec, shapes: PieceShape[]
   }
 
   // It prints from the bottom up. So when the very last piece is there already, this is only a hole.
-  printer.patching = body.placedAt.at(-1) !== null;
+  // In the top layer that makes no difference, because there is nothing above it.
+  const topLayer = shapes.length - spec.wedges * RINGS;
+  printer.patching = body.placedAt.at(-1) !== null && queue[0] < topLayer;
 
   // Fully up means it can start anywhere, so it comes down right where the work is.
   if (printer.lowered === 0) printer.tip = tipOver(shapes[queue[0]], spec, 0);
@@ -39,7 +43,10 @@ export function runPrinter(body: BodyState, spec: BodySpec, shapes: PieceShape[]
 
   // Spend this frame's time piece by piece: first on getting there, then on printing.
   const all = spec.moonOf ? MOON_PRINT_SECONDS : FULL_PRINT_SECONDS;
-  const secondsPerPiece = printer.patching ? PATCH_SECONDS : all / shapes.length;
+  const isAgain = body.placedAt[queue[0]] !== null;
+  let secondsPerPiece = all / shapes.length;
+  if (printer.patching) secondsPerPiece = PATCH_SECONDS;
+  else if (isAgain) secondsPerPiece = AGAIN_SECONDS / (spec.wedges * RINGS);
   let seconds = dt;
   while (queue.length > 0) {
     const shape = shapes[queue[0]];
