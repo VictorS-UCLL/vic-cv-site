@@ -130,6 +130,31 @@ function burst(world: World, spec: BodySpec, meteor: Meteor): void {
   shake(world, 0.2);
 }
 
+/** A planet that was thrown hits another body. Planets break. The star is far too heavy for that. */
+export function collide(world: World, spec: BodySpec, other: BodySpec, velocity: Vec3): void {
+  const { bodies } = world.actual;
+  const towards = unit(subtract(bodies[other.id].position, bodies[spec.id].position));
+  // Two planets push each other along. Against the star, the pieces bounce back.
+  crush(world, spec, towards, scale(velocity, other.orbit ? 0.12 : -0.08));
+  if (other.orbit) crush(world, other, scale(towards, -1), scale(velocity, 0.2));
+  shake(world, 0.25);
+}
+
+/** Breaks a whole planet, hardest on the side where it was hit. The rules are those of a burst. */
+function crush(world: World, spec: BodySpec, side: Vec3, push: Vec3): void {
+  const body = world.actual.bodies[spec.id];
+  const spot = scale(side, spec.radius);
+  breakOff(body, world.shapes[spec.id], piecesInPlace(body), {
+    chunkSize: 14,
+    damageDistance: (centre) => distance(centre, spot),
+    velocityOf: (centre, pieces) => {
+      const direction = unit(add(subtract(centre, spot), scale(randomDirection(), 0.3 * spec.radius)));
+      const force = 1 - 0.7 * (distance(centre, spot) / (2 * spec.radius));
+      return add(scale(direction, (BLAST_SPEED * force) / Math.cbrt(pieces)), push);
+    },
+  });
+}
+
 /** Shakes the camera, and freezes everything for a moment, which sells the weight. */
 function shake(world: World, strength: number): void {
   world.actual.shock = { at: world.actual.time, strength };

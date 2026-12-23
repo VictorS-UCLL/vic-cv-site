@@ -1,10 +1,14 @@
 // WHERE THE BODIES ARE. Left alone, a planet coasts along its orbit. In Explore mode you can drag
 // it away. The loop then sees that it is not where it should be and asks for it to be moved back,
 // the way Argo CD undoes a change that somebody made by hand.
+//
+// Throw a planet hard enough and it is gone for good. Nobody tells the loop. It sees a planet
+// without pieces, and prints a new one.
 
 import type { BodySpec } from '../data/system';
 import { fallInwards } from './blackHole';
-import { hasPieces, orbitPosition } from './state';
+import { collide } from './impact';
+import { hasPieces, orbitPosition, type BodyState, type Throw } from './state';
 import { add, distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import type { World } from './world';
 
@@ -12,7 +16,9 @@ import type { World } from './world';
 const RETURN_SPEED = 1.6;
 const SLOWEST_RETURN = 0.25;
 /** You can drag a planet this far from the star. Further out it would leave the picture. */
-const FURTHEST = 7.5;
+const FURTHEST = 12;
+/** A planet that was thrown softly loses this much of its speed. Higher stops it sooner. */
+const BRAKES = 4;
 
 export function moveBodies(world: World, dt: number): void {
   const { actual, desired } = world;
@@ -26,10 +32,14 @@ export function moveBodies(world: World, dt: number): void {
       // Completely gone, so there is nothing to move. It will be printed where it belongs.
       body.position = orbit;
       body.held = false;
+      body.thrown = null;
     } else if (pull > 0) {
+      body.thrown = null;
       body.position = fallInwards(body.position, pull, dt);
     } else if (body.held) {
       body.position = pushClear(world, spec, body.position); // another planet may come by
+    } else if (body.thrown) {
+      fly(world, spec, body, body.thrown, dt);
     } else {
       const coasting = subtract(orbit, orbitPosition(spec, actual.time - dt));
       body.position = add(body.position, coasting);
@@ -39,6 +49,29 @@ export function moveBodies(world: World, dt: number): void {
       body.position = pushClear(world, spec, stepBack(body.position, body.sentTo, dt));
     }
   }
+}
+
+/** One frame of a planet that was thrown. */
+function fly(world: World, spec: BodySpec, body: BodyState, thrown: Throw, dt: number): void {
+  const speed = length(thrown.velocity);
+  const next = add(body.position, scale(thrown.velocity, dt));
+
+  if (thrown.outOfSight === null) {
+    body.position = pushClear(world, spec, keepNear(next));
+    thrown.velocity = scale(thrown.velocity, Math.exp(-BRAKES * dt));
+    if (speed < 1) body.thrown = null; // nearly stopped, so the loop can fetch it
+    return;
+  }
+
+  const inTheWay = world.desired.find((other) => {
+    const there = world.actual.bodies[other.id];
+    return other.id !== spec.id && hasPieces(there) && distance(next, there.position) < spec.radius + other.radius;
+  });
+  if (inTheWay) return collide(world, spec, inTheWay, thrown.velocity);
+
+  body.position = next;
+  thrown.outOfSight -= speed * dt;
+  if (thrown.outOfSight <= 0) body.placedAt.fill(null); // gone, with every piece of it
 }
 
 /**
@@ -69,14 +102,28 @@ export function holdBody(world: World, bodyId: string, to: Vec3): void {
   const body = world.actual.bodies[bodyId];
   if (!spec?.orbit || !hasPieces(body) || world.actual.blackHole) return;
 
-  const flat: Vec3 = [to[0], 0, to[2]]; // everything moves in one plane, like the orbits
-  const tooFar = length(flat) > FURTHEST;
   body.held = true;
-  body.position = pushClear(world, spec, tooFar ? scale(unit(flat), FURTHEST) : flat);
+  body.thrown = null; // caught
+  body.position = pushClear(world, spec, keepNear(to));
 }
 
 export function releaseBody(world: World, bodyId: string): void {
   world.actual.bodies[bodyId].held = false; // the loop takes it from here
+}
+
+/** Lets go of a planet that is still moving. See `Throw` for `outOfSight`. */
+export function throwBody(world: World, bodyId: string, velocity: Vec3, outOfSight: number | null): void {
+  const spec = world.desired.find((candidate) => candidate.id === bodyId);
+  const body = world.actual.bodies[bodyId];
+  if (!spec?.orbit || !hasPieces(body) || body.thrown || world.actual.blackHole) return;
+  body.held = false;
+  body.thrown = { velocity: [velocity[0], 0, velocity[2]], outOfSight };
+}
+
+/** Everything moves in one plane, like the orbits, and not too far from the star. */
+function keepNear([x, , z]: Vec3): Vec3 {
+  const flat: Vec3 = [x, 0, z];
+  return length(flat) > FURTHEST ? scale(unit(flat), FURTHEST) : flat;
 }
 
 /**

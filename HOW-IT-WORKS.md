@@ -42,6 +42,16 @@ There is no physics engine, only four rules: chunks are pushed away from the tun
 the impact, small chunks fly faster than big ones, the cloud drifts along the path of the meteor,
 and a hit off the centre makes the cloud spin.
 
+## When you throw a planet
+
+Let go of a planet while your hand moves and it flies on (`drift.ts`). Thrown softly, it slows down
+and the loop moves it back. Thrown hard, it leaves the screen and loses all its pieces. Nobody tells
+the loop: it sees a planet without pieces and prints a new one, just like Kubernetes replaces a pod
+that is gone. A planet that hits another one on the way breaks both. The star is too heavy to break.
+
+How hard counts as hard is decided by the page (`throwing.ts`), because it depends on your screen:
+fast enough to cross it within a second.
+
 ## When the star goes down
 
 Hit the star and it explodes, leaves a black hole, and every planet is swallowed. All of that is
@@ -113,5 +123,5 @@ for less motion, there is no demo, no camera flight, and the planets stand still
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
-- Where the camera stands: `src/scene/view.ts`
+- Where the camera stands: `src/scene/view.ts`. How hard you have to throw: `src/scene/throwing.ts`
 - The parts of the nozzle: `src/scene/hotend.ts`

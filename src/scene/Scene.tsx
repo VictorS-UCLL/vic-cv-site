@@ -1,11 +1,11 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { use, useRef, useState, type KeyboardEvent } from 'react';
-import { NeutralToneMapping } from 'three';
+import { NeutralToneMapping, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
-import { holdBody, releaseBody } from '../loop/drift';
+import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { launchMeteor } from '../loop/impact';
 import type { Statuses } from '../loop/reconcile';
-import { add, subtract, type Vec3 } from '../loop/vec';
+import { add, scale, subtract, unit, type Vec3 } from '../loop/vec';
 import { createWorld, step, type World } from '../loop/world';
 import { aimMeteor, randomSpot } from './aim';
 import { Air, Corona } from './Air';
@@ -21,6 +21,7 @@ import { Nozzle } from './Nozzle';
 import { useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
+import { distanceOutOfSight } from './throwing';
 import { FIELD_OF_VIEW } from './view';
 
 /** The demo starts this long after the scene does. */
@@ -33,6 +34,8 @@ const PUSHES: Record<string, Vec3> = {
   ArrowUp: [0, 0, -0.25],
   ArrowDown: [0, 0, 0.25],
 };
+/** How fast Shift and an arrow key throw a planet. */
+const KEY_THROW_SPEED = 18;
 
 export default function Scene() {
   // Waits here until the photos are in. Until then the page shows nothing where the scene goes.
@@ -47,24 +50,28 @@ export default function Scene() {
   const frame = useRef<HTMLDivElement>(null);
   const region = useRef<Region>({ left: 0, top: 0, width: 1, height: 1 });
   const names = useRef<Record<string, HTMLButtonElement | null>>({});
-  const viewer = useRef<Vec3>([0, 0, 0]);
+  const viewer = useRef<Camera>(null);
   const onScreen = useOnScreen(stage);
   const project = useProjectInView();
   const [exploring, setExploring] = useExploreMode();
 
   /** What a name does: hit a random spot on the side that faces the camera. */
   function hitSomewhere(spec: BodySpec) {
-    const view = subtract(world.actual.bodies[spec.id].position, viewer.current);
+    if (!viewer.current) return;
+    const view = subtract(world.actual.bodies[spec.id].position, viewer.current.position.toArray());
     const spot = randomSpot(view, spec.radius);
     launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius));
   }
 
-  /** Dragging without a mouse. Outside Explore mode the arrow keys keep scrolling the page. */
+  /** Dragging and throwing without a mouse. Outside Explore mode the arrow keys keep scrolling the page. */
   function push(event: KeyboardEvent, spec: BodySpec) {
     const by = PUSHES[event.key];
-    if (!exploring || !by) return;
+    if (!exploring || !by || !viewer.current) return;
     event.preventDefault();
-    holdBody(world, spec.id, add(world.actual.bodies[spec.id].position, by));
+    const { position } = world.actual.bodies[spec.id];
+    if (!event.shiftKey) return holdBody(world, spec.id, add(position, by));
+    const way = unit(by);
+    throwBody(world, spec.id, scale(way, KEY_THROW_SPEED), distanceOutOfSight(position, way, spec.radius, viewer.current));
   }
 
   return (
@@ -137,9 +144,9 @@ export default function Scene() {
         <div>
           <p>
             {exploring
-              ? 'Pick a planet to smash it, or drag it off its orbit.'
+              ? 'Pick a planet to smash it, drag it off its orbit, or throw it out of the picture.'
               : 'Pick a planet to smash it, or the star to take everything down.'}
-            {exploring && <span className="keys"> By keyboard: Tab to its name, then the arrow keys.</span>}
+            {exploring && <span className="keys"> By keyboard: Tab to its name, then the arrow keys, with Shift to throw.</span>}
           </p>
           <p className="honest">
             A real reconcile loop, running in your browser. It isn't connected to my cluster.

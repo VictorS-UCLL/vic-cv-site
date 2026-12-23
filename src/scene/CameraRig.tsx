@@ -1,8 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, useState, type RefObject } from 'react';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector3, type Camera } from 'three';
 import { system } from '../data/system';
-import type { Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { closeUp, overview } from './view';
@@ -26,8 +25,8 @@ interface Props {
   region: RefObject<Region>;
   /** The body to look at, or null to see everything. */
   lookAt: string | null;
-  /** Kept up to date with the position of the camera, for the buttons outside the canvas. */
-  viewer: RefObject<Vec3>;
+  /** The camera itself, for the buttons outside the canvas. */
+  viewer: RefObject<Camera | null>;
 }
 
 /** Turns the camera to the project you are reading about, and shakes it on impact. */
@@ -76,7 +75,7 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
       camera.position.y += Math.cos(age * 55) * strength;
     }
     camera.updateMatrixWorld(); // the labels need the new position in this same frame
-    viewer.current = [camera.position.x, camera.position.y, camera.position.z];
+    viewer.current = camera;
   });
   return null;
 }

@@ -75,7 +75,8 @@ export function reconcile(
     const gap = distance(home, body.position);
     // A body without pieces is nowhere, so it can't be in the wrong place either.
     const drift = hasPieces(body) && gap > CLOSE_ENOUGH ? gap : 0;
-    const canMove = drift > 0 && !body.held && !actual.blackHole;
+    // A planet that is still flying can't be caught.
+    const canMove = drift > 0 && !body.held && !body.thrown && !actual.blackHole;
     if (canMove) actions.push({ type: 'move', bodyId: spec.id, to: home });
 
     const mustWait = unhealthy.some((other) => other.wave < spec.wave);

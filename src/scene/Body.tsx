@@ -1,16 +1,17 @@
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type Mesh } from 'three';
 import type { BodySpec } from '../data/system';
-import { holdBody, releaseBody } from '../loop/drift';
+import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { RINGS, type PieceShape } from '../loop/pieces';
 import { COOLING_SECONDS, type ActualState, type BodyState } from '../loop/state';
-import { add, scale as multiply, subtract, type Vec3 } from '../loop/vec';
+import { add, length, scale as multiply, subtract, unit, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { createPiece } from './piece';
 import { createSurface } from './surface';
 import type { Textures } from './textures';
+import { distanceOutOfSight, Hand, isHard } from './throwing';
 
 /** How long a new piece takes to rise to its full height. */
 const LAYING_SECONDS = 0.1;
@@ -21,6 +22,10 @@ const WARM_UP_SECONDS = 0.4;
 const GLOW_SECONDS = 1.6;
 /** Moving the mouse less than this while pressing, in pixels, is a click and not a drag. */
 const CLICK_PLAY = 5;
+/** A planet that leaves the screen flies at least and at most this fast, so you can see it go. */
+const THROW_SPEED = [12, 30];
+/** And one that was thrown too softly for that glides at most this fast, so it stays in view. */
+const GLIDE_SPEED = 9;
 
 const NOTHING = new Matrix4().makeScale(0, 0, 0);
 // Scratch objects, reused for every piece so that drawing a frame allocates nothing.
@@ -50,7 +55,8 @@ export function Body({ world, spec, textures, canDrag, onHit }: Props) {
   const [calm] = useState(wantsLessMotion);
   const days = useRef(0);
   /** While the mouse is down: where it went down, and from there to the middle of the body. */
-  const grip = useRef<{ x: number; y: number; toCentre: Vec3 }>(null);
+  const grip = useRef<{ x: number; y: number; toCentre: Vec3; hand: Hand }>(null);
+  const { camera, size } = useThree();
 
   const shapes = world.shapes[spec.id];
   const perRing = shapes.length / RINGS;
@@ -107,22 +113,36 @@ export function Body({ world, spec, textures, canDrag, onHit }: Props) {
     if (!canDrag || !spec.orbit) return;
     // From now on this body gets all the mouse moves, even when the mouse is faster than it.
     (event.target as Element).setPointerCapture(event.pointerId);
-    const toCentre = subtract(world.actual.bodies[spec.id].position, pointedAt(event));
-    grip.current = { x: event.clientX, y: event.clientY, toCentre };
+    const from = world.actual.bodies[spec.id].position;
+    const hand = new Hand();
+    hand.moved(event.clientX, event.clientY, from, event.nativeEvent.timeStamp);
+    grip.current = { x: event.clientX, y: event.clientY, toCentre: subtract(from, pointedAt(event)), hand };
   }
 
   function dragged(event: ThreeEvent<PointerEvent>) {
     if (!grip.current) return;
-    const { x, y, toCentre } = grip.current;
+    const { x, y, toCentre, hand } = grip.current;
     const isHeld = world.actual.bodies[spec.id].held;
     if (!isHeld && Math.hypot(event.clientX - x, event.clientY - y) < CLICK_PLAY) return;
-    holdBody(world, spec.id, add(pointedAt(event), toCentre));
+    const to = add(pointedAt(event), toCentre);
+    holdBody(world, spec.id, to);
+    hand.moved(event.clientX, event.clientY, to, event.nativeEvent.timeStamp);
   }
 
-  function letGo() {
+  function letGo(event: ThreeEvent<PointerEvent>) {
     if (!grip.current) return;
+    const speed = grip.current.hand.speed(event.nativeEvent.timeStamp);
     grip.current = null;
-    releaseBody(world, spec.id);
+    const { held, position: from } = world.actual.bodies[spec.id];
+    if (!held || !speed) return releaseBody(world, spec.id);
+
+    const way = unit(speed.velocity);
+    const fast = length(speed.velocity);
+    if (!isHard(speed.pixels, size)) {
+      return throwBody(world, spec.id, multiply(way, Math.min(fast, GLIDE_SPEED)), null);
+    }
+    const visible = Math.min(Math.max(fast, THROW_SPEED[0]), THROW_SPEED[1]);
+    throwBody(world, spec.id, multiply(way, visible), distanceOutOfSight(from, way, spec.radius, camera));
   }
 
   return (

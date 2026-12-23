@@ -34,10 +34,21 @@ export interface Printer {
   lowered: number;
 }
 
+/** A planet that somebody let go of while it was still moving. */
+export interface Throw {
+  velocity: Vec3;
+  /**
+   * How far it still has to fly before it is out of sight, and gone. Null when it was thrown too
+   * softly for that: then it slows down and stops.
+   */
+  outOfSight: number | null;
+}
+
 export interface BodyState {
   position: Vec3;
   /** True while somebody is dragging it. */
   held: boolean;
+  thrown: Throw | null;
   /** Where the loop wants it to go, or null when it is fine where it is. Replaced on every tick. */
   sentTo: Vec3 | null;
   /** One entry per piece: the time it was put in place, or null when it is missing. */
@@ -100,6 +111,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
     bodies[spec.id] = {
       position: orbitPosition(spec, 0),
       held: false,
+      thrown: null,
       sentTo: null,
       placedAt: new Array(pieceCount(spec)).fill(-Infinity),
       debris: [],

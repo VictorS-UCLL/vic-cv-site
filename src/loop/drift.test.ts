@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { system } from '../data/system';
-import { holdBody, releaseBody } from './drift';
+import { holdBody, releaseBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
 import { orbitPosition } from './state';
-import { distance, length, scale, type Vec3 } from './vec';
+import { distance, length, scale, subtract, unit, type Vec3 } from './vec';
 import { createWorld, step, type World } from './world';
 
 const planets = system.filter((spec) => spec.orbit !== null);
@@ -73,7 +73,7 @@ describe('dragging a planet', () => {
     holdBody(world, planet.id, [0.1, 0, 0]);
     expectNoOverlap(world);
     holdBody(world, planet.id, [50, 0, 50]);
-    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(8);
+    expect(length(world.actual.bodies[planet.id].position)).toBeLessThan(12.1);
   });
 
   test('a planet that comes by pushes the one you hold aside', () => {
@@ -98,5 +98,73 @@ describe('dragging a planet', () => {
     expect(world.actual.bodies[planet.id].placedAt).not.toContain(null);
     expect(world.actual.bodies[planet.id].held).toBe(false);
     expect(offOrbit(world)).toBeLessThan(0.01);
+  });
+});
+
+describe('throwing a planet', () => {
+  const moon = planets[2];
+  const isGone = (world: World, id: string) => world.actual.bodies[id].placedAt.every((placedAt) => placedAt === null);
+
+  test('thrown hard, it flies out of sight, is gone, and a new one is printed on its orbit', () => {
+    const world = createWorld(system);
+    const [x, , z] = world.actual.bodies[moon.id].position;
+    holdBody(world, moon.id, [x, 0, z]);
+    throwBody(world, moon.id, scale(unit([x, 0, z]), 20), 15); // away from everything
+
+    run(world, 0.7);
+    expect(isGone(world, moon.id)).toBe(false);
+    expect(world.statuses[moon.id]).toBe('OutOfSync'); // the loop can't catch it
+    expect(length(world.actual.bodies[moon.id].position)).toBeGreaterThan(20);
+
+    run(world, 0.1);
+    expect(isGone(world, moon.id)).toBe(true);
+    expect(world.actual.bodies[moon.id].debris).toEqual([]); // it did not explode, it left
+    run(world, 0.2);
+    expect(world.statuses[moon.id]).toBe('Progressing');
+    run(world, 12);
+    expect(world.statuses[moon.id]).toBe('Healthy');
+    expect(offOrbit(world, moon)).toBeLessThan(0.01);
+  });
+
+  test('thrown softly, it slows down and the loop brings the same one back', () => {
+    const world = createWorld(system);
+    throwBody(world, moon.id, [6, 0, 6], null);
+    run(world, 0.2);
+    expect(offOrbit(world, moon)).toBeGreaterThan(0.5);
+    run(world, 8, () => {
+      expect(isGone(world, moon.id)).toBe(false);
+      expectNoOverlap(world);
+    });
+    expect(offOrbit(world, moon)).toBeLessThan(0.01);
+  });
+
+  test('two planets that collide both break, and both are rebuilt', () => {
+    const world = createWorld(system);
+    const [from, to] = [world.actual.bodies[moon.id].position, world.actual.bodies[planet.id].position];
+    throwBody(world, moon.id, scale(unit(subtract(to, from)), 20), 40);
+    run(world, 1);
+    expect(isGone(world, moon.id)).toBe(true);
+    expect(isGone(world, planet.id)).toBe(true);
+    expect(world.actual.bodies[planet.id].debris.length).toBeGreaterThan(10);
+    run(world, 16);
+    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
+  });
+
+  test('the star survives a planet that is thrown at it', () => {
+    const world = createWorld(system);
+    throwBody(world, moon.id, scale(unit(world.actual.bodies[moon.id].position), -20), 40);
+    run(world, 1);
+    expect(isGone(world, moon.id)).toBe(true);
+    expect(world.statuses.viclab).toBe('Healthy');
+    expect(world.actual.supernova).toBeNull();
+  });
+
+  test('you can catch it again', () => {
+    const world = createWorld(system);
+    throwBody(world, moon.id, [20, 0, 0], 40);
+    run(world, 0.1);
+    holdBody(world, moon.id, [6, 0, 6]);
+    run(world, 1);
+    expect(world.actual.bodies[moon.id].position).toEqual([6, 0, 6]);
   });
 });
