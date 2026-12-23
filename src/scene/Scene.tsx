@@ -1,122 +1,169 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useRef, useState } from 'react';
-import type { PointLight } from 'three';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { NeutralToneMapping } from 'three';
 import { system, type BodySpec } from '../data/system';
+import { holdBody, releaseBody } from '../loop/drift';
 import { launchMeteor } from '../loop/impact';
 import type { LogLine } from '../loop/syncLog';
-import { subtract, type Vec3 } from '../loop/vec';
+import { add, subtract, type Vec3 } from '../loop/vec';
 import { createWorld, step, type World } from '../loop/world';
 import { aimMeteor, randomSpot } from './aim';
+import { Backdrop } from './Backdrop';
 import { BlackHole } from './BlackHole';
 import { Body } from './Body';
+import { CameraRig } from './CameraRig';
+import { Crumbs } from './Crumbs';
+import { Labels } from './Labels';
+import { Lights } from './Lights';
 import { Meteors } from './Meteors';
+import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
+import { useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { FIELD_OF_VIEW } from './view';
 
-const CAMERA: Vec3 = [0, 6.2, 11];
-/** Below this width-to-height ratio the orbits no longer fit, so the camera steps back. */
-const ORBITS_FIT_FROM = 1.6;
+/** The demo starts this long after the scene does. */
+const DEMO_AFTER_SECONDS = 4;
 
-const wantsLessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** What the arrow keys do in Explore mode: which way each one pushes a planet. */
+const PUSHES: Record<string, Vec3> = {
+  ArrowLeft: [-0.25, 0, 0],
+  ArrowRight: [0.25, 0, 0],
+  ArrowUp: [0, 0, -0.25],
+  ArrowDown: [0, 0, 0.25],
+};
 
 export default function Scene() {
+  const [calm] = useState(wantsLessMotion);
   // The world lives outside React's state on purpose. It changes on every frame, and React
   // should not re-render for that. Only the log is React state, because it is text on the page.
-  const [world] = useState(() => createWorld(system));
+  const [world] = useState(() => createWorld(calm ? system.map(standStill) : system));
   const [log, setLog] = useState(world.log);
 
+  const stage = useRef<HTMLDivElement>(null);
+  const names = useRef<Record<string, HTMLButtonElement | null>>({});
+  const viewer = useRef<Vec3>([0, 0, 0]);
+  const onScreen = useOnScreen(stage);
+  const project = useProjectInView();
+  const [exploring, setExploring] = useExploreMode();
+
+  /** What a name does: hit a random spot on the side that faces the camera. */
+  function hitSomewhere(spec: BodySpec) {
+    const view = subtract(world.actual.bodies[spec.id].position, viewer.current);
+    const spot = randomSpot(view, spec.radius);
+    launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius));
+  }
+
+  /** Dragging without a mouse. Outside Explore mode the arrow keys keep scrolling the page. */
+  function push(event: KeyboardEvent, spec: BodySpec) {
+    const by = PUSHES[event.key];
+    if (!exploring || !by) return;
+    event.preventDefault();
+    holdBody(world, spec.id, add(world.actual.bodies[spec.id].position, by));
+  }
+
   return (
-    <>
-      <div className="scene">
-        {/* `flat` turns off film-style colour grading, so the filament colours stay as written. */}
-        <Canvas flat dpr={[1, 2]} camera={{ position: CAMERA, fov: 40 }}>
-          <ambientLight intensity={0.45} />
-          <directionalLight position={[-5, 7, 6]} intensity={2.6} />
+    <div className="stage" ref={stage}>
+      <div className="view">
+        {/* Nothing is drawn while the scene is scrolled out of view. A browser already stops
+            drawing in a hidden tab by itself. */}
+        <Canvas
+          frameloop={onScreen ? 'always' : 'never'}
+          shadows="percentage"
+          dpr={[1, 2]}
+          camera={{ fov: FIELD_OF_VIEW }}
+          // Rolls off bright spots like a camera does, and leaves the filament colours alone.
+          gl={{ toneMapping: NeutralToneMapping }}
+          resize={{ scroll: false, debounce: 0 }}
+          aria-hidden
+        >
           <Simulation world={world} onLog={setLog} />
-          <CameraRig world={world} />
-          <StarLight world={world} />
+          <CameraRig world={world} lookAt={exploring ? null : project} viewer={viewer} />
+          <Lights world={world} />
+          <Backdrop />
           {system.map((spec) => (
             <Body
               key={spec.id}
               world={world}
               spec={spec}
+              canDrag={exploring}
               onHit={(spot, view) => launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius))}
             />
           ))}
           {system.map((spec) => (
             <Nozzle key={spec.id} world={world} spec={spec} />
           ))}
+          <Crumbs world={world} />
           <BlackHole world={world} />
           <Meteors world={world} />
+          <Labels world={world} buttons={names} />
         </Canvas>
+
+        {system.map((spec) => (
+          <button
+            key={spec.id}
+            ref={(button) => void (names.current[spec.id] = button)}
+            className="name"
+            type="button"
+            aria-label={spec.orbit ? `Smash ${spec.name}` : `Take down ${spec.name}`}
+            onClick={() => hitSomewhere(spec)}
+            onKeyDown={(event) => push(event, spec)}
+            onKeyUp={() => releaseBody(world, spec.id)}
+            onBlur={() => releaseBody(world, spec.id)}
+          >
+            {spec.name}
+          </button>
+        ))}
       </div>
 
-      {system.map((spec) => (
-        <button key={spec.id} type="button" onClick={() => hitSomewhere(world, spec)}>
-          {spec.orbit ? 'Smash' : 'Take down'} {spec.name}
-        </button>
-      ))}
-
-      <ol className="log">
-        {log.map((line) => (
-          <li key={line.id}>
-            {line.time.toFixed(1).padStart(6)}s {line.status.padEnd(11)} {line.bodyId}: {line.text}
-          </li>
-        ))}
-      </ol>
-      <p>A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
-    </>
+      <div className="panel">
+        <div className="controls">
+          <p>
+            {exploring
+              ? 'Pick a planet to smash it, or drag it off its orbit. By keyboard: Tab to its name, then the arrow keys.'
+              : 'Pick a planet to smash it, or the star to take everything down.'}
+          </p>
+          <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
+            {exploring ? 'Back to CV' : 'Explore'}
+          </button>
+        </div>
+        <ol className="log" aria-label="Sync log">
+          {log.map((line) => (
+            <li key={line.id}>
+              <span className="time">{line.time.toFixed(1)}</span>
+              <span>{line.status}</span>
+              <span className="where">{line.bodyId}</span>
+              <span>{line.text}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="honest">
+          A real reconcile loop, running in your browser. It isn't connected to my cluster.
+        </p>
+      </div>
+    </div>
   );
 }
 
-/** Moves the world forward once per frame. */
+/** For reduced motion: an orbit that takes forever is a planet that stands still. */
+const standStill = (spec: BodySpec): BodySpec =>
+  spec.orbit ? { ...spec, orbit: { ...spec.orbit, periodSeconds: Infinity } } : spec;
+
+/** Moves the world forward once per frame, and plays the demo once. */
 function Simulation({ world, onLog }: { world: World; onLog: (log: LogLine[]) => void }) {
+  const [calm] = useState(wantsLessMotion);
+  const demoIsOver = useRef(calm); // no demo with reduced motion
+
   useFrame((_, elapsed) => {
     step(world, elapsed);
     onLog(world.log); // the same array when nothing changed, and then React does nothing
+
+    const { time, meteors, shock } = world.actual;
+    if (meteors.length > 0 || shock.at > 0) demoIsOver.current = true; // you were faster
+    if (!demoIsOver.current && time > DEMO_AFTER_SECONDS) {
+      const planet = system.find((spec) => spec.orbit !== null)!;
+      const spot: Vec3 = [0.35 * planet.radius, 0.6 * planet.radius, 0.72 * planet.radius];
+      launchMeteor(world, planet.id, spot, [-0.5, -0.5, -0.8]);
+    }
   }, -1); // -1 runs this before the components that draw
   return null;
-}
-
-/** Light from the star. It is as bright as the star is complete, so an outage goes dark. */
-function StarLight({ world }: { world: World }) {
-  const light = useRef<PointLight>(null);
-  const [calm] = useState(wantsLessMotion);
-
-  useFrame(() => {
-    if (!light.current) return;
-    const { bodies, supernova, blackHole } = world.actual;
-    const star = system.find((spec) => spec.orbit === null);
-    const pieces = star ? bodies[star.id].placedAt : [];
-    const complete = pieces.filter((placedAt) => placedAt !== null).length / pieces.length;
-
-    // One flash that lights the planets from the inside out. Skipped with reduced motion.
-    const flash = calm || !blackHole ? 0 : 14 * Math.exp(-blackHole.age * 5);
-    light.current.intensity = 1.2 * complete + 2 * (supernova?.progress ?? 0) ** 2 + flash;
-  });
-  return <pointLight ref={light} decay={0} />;
-}
-
-/** Keeps all orbits in view and gives the camera a short shake on impact. */
-function CameraRig({ world }: { world: World }) {
-  const [calm] = useState(wantsLessMotion);
-
-  useFrame(({ camera, size }) => {
-    const back = Math.max(1, ORBITS_FIT_FROM / (size.width / size.height));
-    camera.position.set(...CAMERA).multiplyScalar(back);
-
-    const { shock, time } = world.actual;
-    const age = time - shock.at;
-    if (calm || age > 1) return;
-    const strength = shock.strength * back * Math.exp(-age * 8);
-    camera.position.x += Math.sin(age * 70) * strength;
-    camera.position.y += Math.cos(age * 55) * strength;
-  });
-  return null;
-}
-
-/** What a button does: hit a random spot on the side that faces the camera. */
-function hitSomewhere(world: World, spec: BodySpec) {
-  const view = subtract(world.actual.bodies[spec.id].position, CAMERA);
-  const spot = randomSpot(view, spec.radius);
-  launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius));
 }

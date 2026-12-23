@@ -6,7 +6,8 @@ import type { World } from '../loop/world';
 
 /** How far above the work the nozzle appears and disappears. */
 const LIFT = 1.1;
-const BRASS = '#B59A5B';
+const BRASS = '#E0BC74';
+const ALUMINIUM = '#C4C8CB';
 
 /**
  * The hot end of a 3D printer: brass nozzle, heater block, cooling fins, and a strand of
@@ -30,31 +31,31 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
   // Everything is built upwards from the tip, which sits at the origin of the group.
   return (
     <group ref={group} visible={false}>
-      <mesh position={[0, 0.11, 0]}>
+      <mesh castShadow position={[0, 0.11, 0]}>
         <cylinderGeometry args={[0.13, 0.03, 0.22, 24]} />
-        <meshStandardMaterial color={BRASS} metalness={0.3} roughness={0.4} />
+        <meshStandardMaterial color={BRASS} metalness={0.75} roughness={0.32} />
       </mesh>
-      <mesh position={[0, 0.265, 0]}>
+      <mesh castShadow position={[0, 0.265, 0]}>
         <cylinderGeometry args={[0.15, 0.15, 0.09, 6]} />
-        <meshStandardMaterial color={BRASS} metalness={0.3} roughness={0.4} />
+        <meshStandardMaterial color={BRASS} metalness={0.75} roughness={0.32} />
       </mesh>
-      <mesh position={[0.04, 0.4, 0]}>
+      <mesh castShadow position={[0.04, 0.4, 0]}>
         <boxGeometry args={[0.4, 0.18, 0.28]} />
-        <meshStandardMaterial color="#8C9196" roughness={0.6} />
+        <meshStandardMaterial color="#B4B9BC" metalness={0.6} roughness={0.45} />
       </mesh>
-      <mesh position={[0, 0.53, 0]}>
+      <mesh castShadow position={[0, 0.53, 0]}>
         <cylinderGeometry args={[0.05, 0.05, 0.1, 12]} />
-        <meshStandardMaterial color="#C9CCCB" roughness={0.5} />
+        <meshStandardMaterial color={ALUMINIUM} metalness={0.7} roughness={0.35} />
       </mesh>
       {[0, 1, 2, 3, 4].map((fin) => (
-        <mesh key={fin} position={[0, 0.6 + fin * 0.07, 0]}>
+        <mesh castShadow key={fin} position={[0, 0.6 + fin * 0.07, 0]}>
           <cylinderGeometry args={[0.16, 0.16, 0.035, 24]} />
-          <meshStandardMaterial color="#C9CCCB" roughness={0.5} />
+          <meshStandardMaterial color={ALUMINIUM} metalness={0.7} roughness={0.35} />
         </mesh>
       ))}
-      <mesh position={[0, 1.2, 0]}>
+      <mesh castShadow position={[0, 1.2, 0]}>
         <cylinderGeometry args={[0.035, 0.035, 0.75, 10]} />
-        <meshStandardMaterial color={spec.colour} roughness={0.85} />
+        <meshStandardMaterial color={spec.colour} roughness={0.62} />
       </mesh>
     </group>
   );

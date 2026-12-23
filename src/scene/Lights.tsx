@@ -1,0 +1,142 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Color,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  PMREMGenerator,
+  Scene as Room,
+  type DirectionalLight,
+  type PointLight,
+} from 'three';
+import { system } from '../data/system';
+import type { World } from '../loop/world';
+import { wantsLessMotion } from './motion';
+
+/** Lights the scene like a product photo: soft panels, one main light, and the star itself. */
+export function Lights({ world }: { world: World }) {
+  return (
+    <>
+      <Studio />
+      <MainLight world={world} />
+      <StarLight world={world} />
+    </>
+  );
+}
+
+/** Shadows are redrawn this often while the planets only drift along. */
+const CALM_SHADOW_SECONDS = 0.12;
+/** A computer that needs longer than this for a frame gets no shadows. */
+const SLOW_FRAME_SECONDS = 0.045;
+
+/**
+ * The main light, and the only one with shadows: they mean drawing the whole scene once more.
+ * So it does that on every frame only while something is flying or being printed, and it gives
+ * up on shadows altogether when the computer turns out to be too slow for them.
+ */
+function MainLight({ world }: { world: World }) {
+  const light = useRef<DirectionalLight>(null);
+  const lastDrawn = useRef(0);
+  const frame = useRef(1 / 60); // how long a frame takes, averaged over the last second or so
+
+  useFrame((_, elapsed) => {
+    if (!light.current) return;
+    // Longer gaps than this are not slowness: the tab was hidden or the scene out of view.
+    if (elapsed < 0.2) frame.current += (elapsed - frame.current) * 0.03;
+    if (frame.current > SLOW_FRAME_SECONDS) light.current.castShadow = false;
+
+    const { time, meteors } = world.actual;
+    const isBusy =
+      meteors.length > 0 ||
+      Object.values(world.actual.bodies).some(({ debris, held, printer }) => debris.length > 0 || held || printer.lowered > 0);
+    light.current.shadow.autoUpdate = false;
+    if (isBusy || time - lastDrawn.current > CALM_SHADOW_SECONDS) {
+      light.current.shadow.needsUpdate = true;
+      lastDrawn.current = time;
+    }
+  });
+
+  return (
+    <directionalLight
+      ref={light}
+      // The box around it is just big enough for all orbits.
+      position={[-7, 9, 7]}
+      intensity={3}
+      color="#FFF7EC"
+      castShadow
+      shadow-mapSize={[2048, 2048]}
+      shadow-camera-left={-8}
+      shadow-camera-right={8}
+      shadow-camera-top={8}
+      shadow-camera-bottom={-8}
+      shadow-camera-near={1}
+      shadow-camera-far={26}
+      shadow-radius={3}
+      shadow-normalBias={0.05}
+    />
+  );
+}
+
+/** Light panels of the studio: position, width, height, brightness. They all face the middle. */
+const PANELS: [position: [number, number, number], width: number, height: number, brightness: number][] = [
+  [[-6, 7, 5], 7, 5, 5], // a big soft one, on the same side as the main light
+  [[8, 2, 1], 2, 9, 3.5], // a tall narrow one, for an edge of light on the dark side
+  [[0, -8, 2], 12, 12, 0.35], // a little light bouncing back from below
+  [[0, 3, -9], 14, 5, 0.6],
+];
+
+/**
+ * Something for plastic and metal to reflect. Three.js looks around once from the middle of a
+ * small room with light panels, and uses what it saw as the surroundings of every body.
+ * This replaces the photo of a studio that is normally used for this.
+ */
+function Studio() {
+  const { gl, scene, camera } = useThree();
+
+  useEffect(() => {
+    const room = new Room();
+    for (const [position, width, height, brightness] of PANELS) {
+      const colour = new Color('#F4F6F7').multiplyScalar(brightness);
+      const panel = new Mesh(
+        new PlaneGeometry(width, height),
+        new MeshBasicMaterial({ color: colour, side: DoubleSide }),
+      );
+      panel.position.set(...position);
+      panel.lookAt(0, 0, 0);
+      room.add(panel);
+    }
+    const photographer = new PMREMGenerator(gl);
+    const surroundings = photographer.fromScene(room, 0.03);
+    photographer.dispose();
+    scene.environment = surroundings.texture;
+    scene.environmentIntensity = 1.15;
+    // Prepares every material now, also of things that are still hidden, like the nozzle and the
+    // black hole. Otherwise the picture stutters the first time one of them appears.
+    gl.compile(scene, camera);
+    return () => surroundings.dispose();
+  }, [gl, scene, camera]);
+
+  return null;
+}
+
+/** Light from the star. It is as bright as the star is complete, so an outage goes dark. */
+function StarLight({ world }: { world: World }) {
+  const light = useRef<PointLight>(null);
+  const [calm] = useState(wantsLessMotion);
+
+  useFrame(() => {
+    if (!light.current) return;
+    const { bodies, supernova, blackHole } = world.actual;
+    const star = system.find((spec) => spec.orbit === null);
+    const pieces = star ? bodies[star.id].placedAt : [];
+    const complete = pieces.filter((placedAt) => placedAt !== null).length / pieces.length;
+
+    // One flash that lights the planets from the inside out. Skipped with reduced motion.
+    const flash = calm || !blackHole ? 0 : 160 * Math.exp(-blackHole.age * 5);
+    light.current.intensity = 22 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
+  });
+  // It gets weaker with distance, as real light does.
+  return <pointLight ref={light} color="#FFE9CC" decay={2} />;
+}

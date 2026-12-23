@@ -1,44 +1,41 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { RINGS } from '../loop/pieces';
 
-/** A shape seen from the side: [distance from the axis, height], counter-clockwise. */
-type Outline = [out: number, height: number][];
-
 /**
- * A piece of the outer wall bulges like a squeezed line of filament. Where two layers meet,
- * that leaves the groove you see as a layer line. All other sides stay flat, so neighbours
- * close up tightly.
+ * One point of a shape seen from the side. The outline runs counter-clockwise.
+ * `shade` darkens a point: little light reaches the bottom of a groove.
  */
-function pieceOutline(ring: number): Outline {
-  const inner = ring / RINGS;
-  const outer = (ring + 1) / RINGS;
-  if (ring < RINGS - 1) {
-    return [
-      [inner, -0.5],
-      [outer, -0.5],
-      [outer, 0.5],
-      [inner, 0.5],
-    ];
-  }
-  return [
-    [inner, -0.5],
-    [0.965, -0.5],
-    [0.99, -0.35],
-    [1, -0.12],
-    [1, 0.12],
-    [0.99, 0.35],
-    [0.965, 0.5],
-    [inner, 0.5],
-  ];
+interface Point {
+  out: number;
+  height: number;
+  shade: number;
+  /** Which way the surface faces here, in degrees above the horizon. Only for round parts. */
+  tilt?: number;
 }
 
-/** The hot line: a thin strip along the outer top edge of a piece. */
-const HOT_LINE: Outline = [
-  [0.94, 0.3],
-  [1.015, 0.3],
-  [1.015, 0.75],
-  [0.94, 0.75],
+/** About how flat a layer is. Needed because shapes are stretched to the size of their layer. */
+const LAYER_HEIGHT = 0.05;
+
+/** The outer wall: a line of filament, squeezed round by the nozzle, with a groove on each side. */
+const BEAD: Point[] = [
+  { out: 0.968, height: -0.5, shade: 0.3, tilt: -72 },
+  { out: 0.99, height: -0.36, shade: 0.72, tilt: -42 },
+  { out: 1, height: 0, shade: 1, tilt: 0 },
+  { out: 0.99, height: 0.36, shade: 0.85, tilt: 42 },
+  { out: 0.968, height: 0.5, shade: 0.45, tilt: 72 },
 ];
+
+function pieceOutline(ring: number): Point[] {
+  const inner = ring / RINGS;
+  const outer = (ring + 1) / RINGS;
+  const wall = ring === RINGS - 1 ? BEAD : [flat(outer, -0.5), flat(outer, 0.5)];
+  return [flat(inner, -0.5), ...wall, flat(inner, 0.5)];
+}
+
+const flat = (out: number, height: number): Point => ({ out, height, shade: 1 });
+
+/** The hot line: a thin strip along the outer top edge of a piece. */
+const HOT_LINE = [flat(0.94, 0.3), flat(1.012, 0.3), flat(1.012, 0.75), flat(0.94, 0.75)];
 
 /** Straight steps used to approximate the curve of one wedge. */
 const STEPS = 3;
@@ -49,35 +46,52 @@ const STEPS = 3;
  * shape, stretched to the size of their layer. That is what makes instancing possible:
  * hundreds of pieces, one draw call.
  */
-function sweep(outline: Outline, wedges: number): BufferGeometry {
-  const points: number[] = [];
+function sweep(outline: Point[], wedges: number): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = []; // which way the surface faces, for the light
+  const colours: number[] = [];
+  const wedgeAngle = (2 * Math.PI) / wedges;
 
-  const corner = (index: number, step: number) => {
-    const [out, height] = outline[index % outline.length];
-    const angle = (step / STEPS) * ((2 * Math.PI) / wedges);
-    return [Math.cos(angle) * out, height, -Math.sin(angle) * out];
-  };
-
-  // The skin: two triangles for every edge of the outline, at every step.
-  for (let step = 0; step < STEPS; step++) {
-    for (let i = 0; i < outline.length; i++) {
-      const a = corner(i, step);
-      const b = corner(i, step + 1);
-      const c = corner(i + 1, step + 1);
-      const d = corner(i + 1, step);
-      points.push(...a, ...b, ...c, ...a, ...c, ...d);
-    }
+  function vertex({ out, height, shade }: Point, angle: number, [nx, ny, nz]: number[]) {
+    positions.push(Math.cos(angle) * out, height, -Math.sin(angle) * out);
+    normals.push(nx, ny, nz);
+    colours.push(shade, shade, shade);
   }
 
+  // The skin: two triangles for every edge of the outline, at every step. Neighbours agree on
+  // which way they face, so the wall looks round although it is made of flat triangles.
+  outline.forEach((from, i) => {
+    const to = outline[(i + 1) % outline.length];
+    const isRound = from.tilt !== undefined && to.tilt !== undefined;
+    const corner = (point: Point, step: number) => {
+      const angle = (step / STEPS) * wedgeAngle;
+      const tilt = ((point.tilt ?? 0) * Math.PI) / 180;
+      const [sideways, up] = isRound
+        ? [Math.cos(tilt), Math.sin(tilt) * LAYER_HEIGHT]
+        : [to.height - from.height, from.out - to.out];
+      vertex(point, angle, [Math.cos(angle) * sideways, up, -Math.sin(angle) * sideways]);
+    };
+    for (let step = 0; step < STEPS; step++) {
+      corner(from, step);
+      corner(from, step + 1);
+      corner(to, step + 1);
+      corner(from, step);
+      corner(to, step + 1);
+      corner(to, step);
+    }
+  });
+
   // The two cut sides: the outline itself, filled in as a fan of triangles.
+  const endFacing = [-Math.sin(wedgeAngle), 0, -Math.cos(wedgeAngle)];
   for (let i = 1; i < outline.length - 1; i++) {
-    points.push(...corner(0, 0), ...corner(i, 0), ...corner(i + 1, 0));
-    points.push(...corner(0, STEPS), ...corner(i + 1, STEPS), ...corner(i, STEPS));
+    for (const point of [outline[0], outline[i], outline[i + 1]]) vertex(point, 0, [0, 0, 1]);
+    for (const point of [outline[0], outline[i + 1], outline[i]]) vertex(point, wedgeAngle, endFacing);
   }
 
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-  geometry.computeVertexNormals(); // no shared corners, so every face stays crisp and flat
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
   return geometry;
 }
 

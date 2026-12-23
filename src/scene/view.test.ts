@@ -1,0 +1,49 @@
+import { describe, expect, test } from 'vitest';
+import { system } from '../data/system';
+import { orbitPosition } from '../loop/state';
+import { cross, distance, dot, scale, subtract, unit, add, type Vec3 } from '../loop/vec';
+import { closeUp, FIELD_OF_VIEW, overview, type View } from './view';
+
+const star = system.find((spec) => spec.orbit === null)!;
+const planets = system.filter((spec) => spec.orbit !== null);
+const halfHeight = Math.tan((FIELD_OF_VIEW / 2) * (Math.PI / 180));
+
+/** How far a ball reaches towards the edge of the picture. Above 1 it is cut off. */
+function reach({ from, at }: View, wideness: number, centre: Vec3, radius: number) {
+  const forward = unit(subtract(at, from));
+  const right = unit(cross(forward, [0, 1, 0]));
+  const up = cross(right, forward);
+  const toBall = subtract(centre, from);
+  const seen = dot(toBall, forward) * halfHeight;
+  return Math.max(
+    (Math.abs(dot(toBall, right)) + radius) / (seen * wideness),
+    (Math.abs(dot(toBall, up)) + radius) / seen,
+  );
+}
+/** Positions all the way round an orbit. */
+const allRound = (spec: (typeof system)[number]) =>
+  Array.from({ length: 60 }, (_, i) => orbitPosition(spec, (i / 60) * spec.orbit!.periodSeconds));
+
+// Width divided by height of the scene: a tall window, a phone, a laptop, and Explore mode.
+describe.each([0.6, 0.9, 1.2, 1.5, 2.2])('in a scene that is %s times as wide as it is high', (wideness) => {
+  test('the overview shows every planet, all the way round', () => {
+    for (const spec of planets) {
+      for (const position of allRound(spec)) {
+        expect(reach(overview(wideness), wideness, position, spec.radius)).toBeLessThan(1);
+      }
+    }
+  });
+
+  test('a close-up shows the whole planet, with nothing in front of it that belongs to the star', () => {
+    for (const spec of planets) {
+      for (const position of allRound(spec)) {
+        const view = closeUp(spec, position, wideness);
+        expect(reach(view, wideness, position, spec.radius)).toBeLessThan(0.8);
+        // The point on the line from the camera to the planet that is closest to the star.
+        const direction = unit(subtract(position, view.from));
+        const along = Math.min(Math.max(dot(scale(view.from, -1), direction), 0), distance(view.from, position));
+        expect(distance(add(view.from, scale(direction, along)), [0, 0, 0])).toBeGreaterThan(star.radius);
+      }
+    }
+  });
+});

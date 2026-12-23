@@ -1,23 +1,23 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
+import { Matrix4, Quaternion, Vector3, type Color, type Group, type InstancedMesh } from 'three';
 import type { BodySpec } from '../data/system';
+import { holdBody, releaseBody } from '../loop/drift';
 import { RINGS, type PieceShape } from '../loop/pieces';
 import { COOLING_SECONDS, type ActualState, type BodyState } from '../loop/state';
-import { length, type Vec3 } from '../loop/vec';
+import { add, scale as multiply, subtract, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
+import { createFilament, shadesOf } from './filament';
 import { createHotLine, createPiece } from './wedge';
 
 /** Reserved: this orange means "being printed right now" and nothing else. */
 const HOT = '#FF6A2B';
 /** How long a new piece takes to rise to its full height. */
 const LAYING_SECONDS = 0.1;
-/** The star shines a little by itself, so its shaded side never goes dark. */
-const STAR_GLOW = 0.3;
-
-/** Like a real print: a smooth skin on the outside, darker infill on the inside. */
-const SKIN = new Color(1, 1, 1);
-const INFILL = new Color(0.42, 0.42, 0.42);
+/** How bright the lamp inside the star is. */
+const LAMP_BRIGHTNESS = 1.5;
+/** Moving the mouse less than this while pressing, in pixels, is a click and not a drag. */
+const CLICK_PLAY = 5;
 
 const UP = new Vector3(0, 1, 0);
 const NOTHING = new Matrix4().makeScale(0, 0, 0);
@@ -31,17 +31,22 @@ const scale = new Vector3();
 interface Props {
   world: World;
   spec: BodySpec;
+  /** In Explore mode a planet can be dragged off its orbit. */
+  canDrag: boolean;
   /** Called with the clicked spot, measured from the centre, and the direction you look in. */
   onHit: (spot: Vec3, view: Vec3) => void;
 }
 
 /** Draws one body from the actual state. It decides nothing. */
-export function Body({ world, spec, onHit }: Props) {
+export function Body({ world, spec, canDrag, onHit }: Props) {
   const group = useRef<Group>(null);
   // One mesh per ring, because the pieces of a ring share a shape.
   const pieces = useRef<InstancedMesh[]>([]);
   const chunks = useRef<InstancedMesh[]>([]);
   const hotLine = useRef<InstancedMesh>(null);
+  const wasAtRest = useRef(false);
+  /** While the mouse is down: where it went down, and from there to the middle of the body. */
+  const grip = useRef<{ x: number; y: number; toCentre: Vec3 }>(null);
 
   const shapes = world.shapes[spec.id];
   const perRing = shapes.length / RINGS;
@@ -51,15 +56,8 @@ export function Body({ world, spec, onHit }: Props) {
     [spec.wedges],
   );
   const line = useMemo(() => createHotLine(spec.wedges), [spec.wedges]);
-  // These multiply the filament colour. A piece deeper than about a quarter in is infill.
-  const shades = useMemo(
-    () => shapes.map((shape) => (length(shape.centre) > 0.72 * spec.radius ? SKIN : INFILL)),
-    [shapes, spec.radius],
-  );
-  const plastic = useMemo(
-    () => new MeshStandardMaterial({ color: spec.colour, emissive: spec.colour, emissiveIntensity: 0, roughness: 0.85 }),
-    [spec.colour],
-  );
+  const shades = useMemo(() => shadesOf(shapes, spec), [shapes, spec]);
+  const plastic = useMemo(() => createFilament(spec), [spec]);
 
   useLayoutEffect(() => {
     shapes.forEach((shape, i) => {
@@ -79,8 +77,16 @@ export function Body({ world, spec, onHit }: Props) {
     group.current.position.set(...body.position);
     if (spec.orbit === null) {
       group.current.scale.setScalar(swell(actual));
-      plastic.emissiveIntensity = STAR_GLOW + (actual.supernova?.progress ?? 0) ** 2;
+      plastic.emissiveIntensity = LAMP_BRIGHTNESS + 3 * (actual.supernova?.progress ?? 0) ** 2;
     }
+
+    // A body that is whole and cold looks the same as in the last frame. Then there is no need
+    // to send a thousand pieces to the graphics card again.
+    const isAtRest =
+      body.debris.length === 0 &&
+      body.placedAt.every((placedAt) => placedAt !== null && actual.time - placedAt > COOLING_SECONDS);
+    if (isAtRest && wasAtRest.current) return;
+    wasAtRest.current = isAtRest;
     drawPieces(pieces.current, shapes, inPlace, body, actual.time);
     drawHotLine(hotLine.current, shapes, body, actual.time);
     drawChunks(chunks.current, shapes, shades, inPlace, body);
@@ -88,8 +94,32 @@ export function Body({ world, spec, onHit }: Props) {
 
   function clicked(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
-    const [x, y, z] = world.actual.bodies[spec.id].position;
-    onHit([event.point.x - x, event.point.y - y, event.point.z - z], event.ray.direction.toArray());
+    if (event.delta > CLICK_PLAY) return; // that was a drag
+    const spot = subtract(event.point.toArray(), world.actual.bodies[spec.id].position);
+    onHit(spot, event.ray.direction.toArray());
+  }
+
+  function pressed(event: ThreeEvent<PointerEvent>) {
+    event.stopPropagation();
+    if (!canDrag || !spec.orbit) return;
+    // From now on this body gets all the mouse moves, even when the mouse is faster than it.
+    (event.target as Element).setPointerCapture(event.pointerId);
+    const toCentre = subtract(world.actual.bodies[spec.id].position, pointedAt(event));
+    grip.current = { x: event.clientX, y: event.clientY, toCentre };
+  }
+
+  function dragged(event: ThreeEvent<PointerEvent>) {
+    if (!grip.current) return;
+    const { x, y, toCentre } = grip.current;
+    const isHeld = world.actual.bodies[spec.id].held;
+    if (!isHeld && Math.hypot(event.clientX - x, event.clientY - y) < CLICK_PLAY) return;
+    holdBody(world, spec.id, add(pointedAt(event), toCentre));
+  }
+
+  function letGo() {
+    if (!grip.current) return;
+    grip.current = null;
+    releaseBody(world, spec.id);
   }
 
   // Culling is off because Three.js measures an instanced mesh once and then trusts it.
@@ -102,17 +132,23 @@ export function Body({ world, spec, onHit }: Props) {
             ref={(mesh) => void (mesh && (pieces.current[ring] = mesh))}
             args={[geometry, plastic, perRing]}
             frustumCulled={false}
+            castShadow={ring === RINGS - 1} // the wall hides the rest from the light anyway
+            receiveShadow
           />
         ))}
         {/* A basic material ignores the lights, so the orange is exact on the dark side too. */}
         <instancedMesh ref={hotLine} args={[line, undefined, perRing]} frustumCulled={false}>
-          <meshBasicMaterial color={HOT} />
+          <meshBasicMaterial color={HOT} toneMapped={false} />
         </instancedMesh>
         {/* An invisible ball catches the clicks. It is exactly as big as the body, so the meteor
             goes in where you clicked, and it still works when half of the body is gone. */}
         <mesh
           visible={false}
           onClick={clicked}
+          onPointerDown={pressed}
+          onPointerMove={dragged}
+          onPointerUp={letGo}
+          onLostPointerCapture={letGo}
           onPointerOver={() => (document.body.style.cursor = 'pointer')}
           onPointerOut={() => (document.body.style.cursor = '')}
         >
@@ -127,10 +163,19 @@ export function Body({ world, spec, onHit }: Props) {
           ref={(mesh) => void (mesh && (chunks.current[ring] = mesh))}
           args={[geometry, plastic, shapes.length]}
           frustumCulled={false}
+          castShadow
+          receiveShadow
         />
       ))}
     </>
   );
+}
+
+/** Where the mouse points at in the flat plane that all orbits lie in. */
+function pointedAt({ ray }: ThreeEvent<PointerEvent>): Vec3 {
+  const origin = ray.origin.toArray();
+  const direction = ray.direction.toArray();
+  return add(origin, multiply(direction, -origin[1] / direction[1]));
 }
 
 /** Where a piece sits in its body. `laid` runs from 0 to 1 while it rises from its base. */
