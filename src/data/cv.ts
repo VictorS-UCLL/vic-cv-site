@@ -52,7 +52,7 @@ export const cv = {
       summary: 'My Kubernetes homelab on one old gaming laptop.',
       details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD.',
       story: [
-        "An old HP Pavilion gaming laptop that runs Kubernetes on bare-metal Talos Linux, managed entirely from one Git repository. If it's not in Git, it doesn't exist: if the laptop dies, I reinstall Talos, run one script, and Argo CD rebuilds the rest.",
+        "An older HP Pavilion gaming laptop that runs Kubernetes on bare-metal Talos Linux, managed entirely from one Git repository. If it's not in Git, it doesn't exist: if the laptop dies, I reinstall Talos, run one script, and Argo CD rebuilds the rest.",
         'How it is built:',
         [
           'GitOps with Argo CD: a new service is one new file and a merged pull request',
@@ -61,8 +61,6 @@ export const cv = {
           "AI tools get read-only access: they can look at the cluster, but can't change anything or read secrets",
           'Big decisions are written down, like why there is only one node: three nodes on one laptop would still share one disk and one power supply',
         ],
-        "Hardest problem: the graphics card. Under Proxmox it couldn't be passed through to the cluster, so I removed Proxmox and installed Talos directly on the laptop. Then the GPU plugin still started nowhere: it only runs on nodes with a certain label, which I added to the Talos config.",
-        'Next up: monitoring, backups, and a timed rebuild from zero.',
       ],
       links: [{ text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' }],
     },
@@ -83,7 +81,6 @@ export const cv = {
           'Added versioned database migrations with Flyway, and nightly backups with a tested restore',
           'Wrote a rollback runbook and tested it by deploying a broken image on purpose',
         ],
-        'Hardest problem: the device was publishing, but the database had been stale for five days. I traced it from the message broker through the pod logs to the database and found a missing binding between the RabbitMQ exchange and the queue.',
       ],
     },
     {
@@ -103,7 +100,6 @@ export const cv = {
           'Fixed security issues, including a backend container running as root and outdated dependencies',
           'Compared three small language models on speed and valid output, and ran the chosen one (gemma3:4b) with Ollama',
         ],
-        'Hardest problem: availability results we couldn\'t trust. I fixed how registry answers were read and added a fallback for .be domains, so a failed check shows "Unknown" and never "Available".',
         'By the end, the team had 558 automated backend tests and 76 frontend tests.',
       ],
     },
@@ -124,7 +120,6 @@ export const cv = {
           'Compared two small language models that run in the browser. Matching by meaning alone, the new one put the right investigation first for 14 of the 20 questions kept apart, the old one for 9',
           "Checked the AI-written texts against NASA's records, and marked which drawings were made with AI",
         ],
-        'Most useful result: I tried several smarter ways to rank the answers. None of them beat the simple one, so none of them went in.',
         'We built it with AI assistance, also for the test questions, and the site says so openly.',
       ],
       links: [
@@ -140,9 +135,15 @@ export const cv = {
       details:
         'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
       story: [
-        'Developed as part of the UCLL Junior Workplace course in collaboration with senior students and an external company, BuildBase.',
-        'Worked with an Agile workflow using OpenProject for sprint planning and GitHub for version control, pull requests, and automated pipelines. Implemented features from user stories and contributed to the backend using Java with Spring Boot and Maven, developing and testing REST API functionality.',
-        'Participated in the CI/CD process that builds Docker images and deploys the application in a containerized environment.',
+        "A full-stack web platform, developed in UCLL's Junior Workplace course in collaboration with senior students and an external company, BuildBase.",
+        'I contributed to the backend and took part in the CI/CD process:',
+        [
+          'Implemented features from user stories',
+          'Developed and tested REST API functionality in Java with Spring Boot and Maven',
+          'Worked in an Agile workflow, with OpenProject for sprint planning',
+          'Used GitHub for version control, pull requests and automated pipelines',
+          'Took part in the CI/CD process that builds Docker images and deploys the application in a containerized environment',
+        ],
       ],
     },
   ] satisfies Project[] as Project[],
