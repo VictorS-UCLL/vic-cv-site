@@ -1,5 +1,6 @@
 // The photographs on the planets and the sky. scripts/textures.mjs made them.
 
+import { tellProgress } from './pageHooks';
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
 const planets = ['earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'mercury', 'venus'] as const;
@@ -33,9 +34,15 @@ let loading: Promise<Textures> | undefined;
 
 /** Loads everything once. A small screen gets small pictures: about 1.3 MB instead of 7. */
 export function loadTextures(): Promise<Textures> {
+  if (loading) return loading;
   const size = matchMedia('(max-width: 60rem)').matches ? '-small' : '';
-  loading ??= Promise.all(names.map(async (name) => [name, await load(name, size)] as const)).then(
-    (list) => Object.fromEntries(list) as Textures,
-  );
+  let done = 0;
+  tellProgress('photos', 0);
+  const one = async (name: TextureName) => {
+    const texture = await load(name, size);
+    tellProgress('photos', ++done / names.length);
+    return [name, texture] as const;
+  };
+  loading = Promise.all(names.map(one)).then((list) => Object.fromEntries(list) as Textures);
   return loading;
 }

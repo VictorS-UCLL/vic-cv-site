@@ -128,14 +128,19 @@ of the sky its light really came, and shows that part.
 ## How the page and the scene talk to each other
 
 `src/pages/index.astro` turns `src/data/cv.ts` into HTML when the site is built. The page is complete
-without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. On a first visit the graphics card
-then needs a few seconds to prepare. It does that in the background (`Studio` in `Lights.tsx`), and the
-scene stays hidden until it is done, so you can read and scroll. There are three points of contact:
+without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. Then the graphics card has to
+prepare. It does that in the background (`Studio` in `Lights.tsx`), and the scene stays hidden until it is
+done.
+
+On a first visit you see a loading screen in the meantime (`Loader.astro`): vicLab is printed, and flies to
+its place. It shows the real progress, never takes longer than 6 seconds, and you can skip it. Without
+JavaScript or 3D it is never there. There are four points of contact:
 
 | On the page | What it does |
 |---|---|
 | `data-body="dotquest"` on a project | Works both ways. `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body. Click a body, and `goToProject` scrolls the page to its project |
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
+| events `scene-progress` and `scene-opened` | For the loading screen: how far the scene is, and where the star is in the first picture |
 | class `exploring` on `<html>` | Explore mode. The CV fades out and the planets move to the middle. The page never scrolls, so you come back to the same spot |
 
 The other way round, the scene only gives the page text: the names, which are real buttons, and the

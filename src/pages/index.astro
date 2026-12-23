@@ -1,4 +1,5 @@
 ---
+import Loader from '../components/Loader.astro';
 import { cv } from '../data/cv';
 import { skillGroups } from '../data/skills';
 import { system } from '../data/system';
@@ -34,10 +35,17 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
       // so the text never jumps. Without JavaScript or WebGL the CV simply has the whole page.
       if (document.createElement('canvas').getContext('webgl2')) {
         document.documentElement.classList.add('has-scene');
+        // The loading screen comes once per visit, and not for a link to a part of the page.
+        let hasLoaded = location.hash !== '';
+        try {
+          hasLoaded ||= sessionStorage.getItem('has-loaded') !== null;
+        } catch {}
+        if (!hasLoaded) document.documentElement.classList.add('loading');
       }
     </script>
   </head>
   <body>
+    <Loader />
     <main id="cv">
       <nav aria-label="Parts of this page">
         <a href="#about" target="_self">About</a>

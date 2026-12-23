@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { use, useCallback, useRef, useState, type KeyboardEvent } from 'react';
-import { NeutralToneMapping, type Camera } from 'three';
+import { NeutralToneMapping, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { launchMeteor } from '../loop/impact';
@@ -19,7 +19,7 @@ import { Lights } from './Lights';
 import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
-import { goToProject, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
@@ -145,6 +145,7 @@ export default function Scene() {
           <BlackHole world={world} sky={textures.sky} />
           <Meteors world={world} rock={textures.moon} />
           <Labels world={world} buttons={names} region={region} lookAt={lookAt} />
+          <Opening />
         </Canvas>
       </div>
 
@@ -194,6 +195,24 @@ export default function Scene() {
       </div>
     </div>
   );
+}
+
+/** Tells the page about the first picture, and where the star is in it. */
+function Opening() {
+  const told = useRef(false);
+  useFrame(({ camera, gl, size }) => {
+    if (told.current) return;
+    told.current = true;
+    const { left, top } = gl.domElement.getBoundingClientRect();
+    const at = (point: Vector3) => {
+      point.project(camera); // now x and y run from -1 to 1 across the picture
+      return { x: left + ((point.x + 1) / 2) * size.width, y: top + ((1 - point.y) / 2) * size.height };
+    };
+    const middle = at(new Vector3());
+    const edge = at(new Vector3(0, system[0].radius, 0).applyQuaternion(camera.quaternion));
+    tellOpened({ ...middle, radius: middle.y - edge.y });
+  });
+  return null;
 }
 
 /** For reduced motion: an orbit that takes forever is a planet that stands still. */

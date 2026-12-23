@@ -1,0 +1,279 @@
+---
+// The loading screen: vicLab is printed while the 3D scene gets ready, and then flies to its place.
+//
+// It is only there while <html> has the class `loading`. The script at the top of index.astro sets
+// that on the first visit, and never without JavaScript or WebGL. So the CV never waits for nothing.
+import { cv } from '../data/cv';
+import { system } from '../data/system';
+import { HOT } from '../scene/surface';
+import nozzle from '../textures/loading-nozzle.webp?url';
+import star from '../textures/loading-star.webp?url';
+
+const { layers, colour } = system.find((spec) => spec.orbit === null)!;
+---
+
+<div class="loader" style={`--hot: ${HOT}`}>
+  <p class="who"><b>{cv.name}</b>{cv.line}</p>
+
+  <!-- The star is a ball with a radius of 100 around 0,0. -->
+  <svg viewBox="-150 -285 300 400" data-layers={layers} aria-hidden="true">
+    <defs>
+      <clipPath id="printed"><path></path></clipPath>
+      <radialGradient id="grooves" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="7" spreadMethod="repeat">
+        <stop offset="0.6" stop-color={colour}></stop>
+        <stop offset="1" stop-color="#1b0705"></stop>
+      </radialGradient>
+    </defs>
+    <image class="star" href={star} x="-100" y="-100" width="200" height="200" clip-path="url(#printed)"></image>
+    <circle class="top" fill="url(#grooves)"></circle>
+    <ellipse class="bead" pathLength="100"></ellipse>
+    <image class="nozzle" href={nozzle} x="-29.5" y="-172" width="55.6" height="172"></image>
+  </svg>
+
+  <div class="progress" role="progressbar" aria-label="Loading the star system" aria-valuemin="0" aria-valuemax="100">
+    <span class="doing">Heating the nozzle</span>
+    <span class="percent">0%</span>
+  </div>
+  <button class="skip" type="button">Skip <kbd class="with-mouse">Esc</kbd></button>
+</div>
+
+<script>
+  import type { Opened, Progress } from '../scene/pageHooks';
+
+  /** It never takes longer than this. The CV is what people came for. */
+  const LONGEST = 6;
+  /** Seconds for the whole print: while we still wait for something, and once everything is there. */
+  const PRINT = { waiting: 4, ready: 1.8 };
+  const TURNS_PER_SECOND = 1.5;
+  /** How much you look down on the star, in radians. The two pictures were taken like this. */
+  const TILT = 0.3;
+
+  const DOING = {
+    code: 'Heating the nozzle',
+    photos: 'Unpacking the planets',
+    programs: 'Teaching the star to shine',
+  };
+
+  const page = document.documentElement;
+  const loader = document.querySelector<HTMLElement>('.loader')!;
+  if (page.classList.contains('loading')) start();
+  else loader.remove();
+
+  function start() {
+    const find = <T extends Element>(selector: string) => loader.querySelector<T>(selector)!;
+    const drawing = find<SVGSVGElement>('svg');
+    const layers = Number(drawing.dataset.layers);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let goal = 0.1; // how far the scene is, and how far the print is
+    let printed = 0;
+    let opened: Opened | null = null;
+    let last = performance.now();
+
+    function draw(now: number) {
+      if (!loader.isConnected || loader.classList.contains('leaving')) return;
+      printed = Math.min(printed + (now - last) / 1000 / (opened ? PRINT.ready : PRINT.waiting), goal);
+      last = now;
+
+      // Seen from a bit above, the top of a half-printed ball is an ellipse.
+      const layer = Math.floor(printed * layers);
+      const height = -100 + (200 * layer) / layers;
+      const reach = Math.sqrt(100 ** 2 - height ** 2);
+      const y = -height * Math.cos(TILT);
+      const flat = reach * Math.sin(TILT);
+      const below = `M-120 ${y}H${-reach}A${reach} ${flat} 0 0 0 ${reach} ${y}H120V120H-120Z`;
+      find('#printed path').setAttribute('d', layer < layers ? below : 'M-120-120H120V120H-120Z');
+      find('.top').setAttribute('r', String(reach));
+      find('.top').setAttribute('transform', `translate(0 ${y}) scale(1 ${Math.sin(TILT)})`);
+      find('.bead').setAttribute('cy', String(y));
+      find('.bead').setAttribute('rx', String(reach));
+      find('.bead').setAttribute('ry', String(flat));
+      // The nozzle goes round on the edge, and what it just laid still glows behind it.
+      const turn = calm ? 0.25 : ((now / 1000) * TURNS_PER_SECOND) % 1;
+      const angle = turn * 2 * Math.PI;
+      find('.bead').setAttribute('stroke-dashoffset', String(35 - turn * 100));
+      find('.nozzle').setAttribute('transform', `translate(${reach * Math.cos(angle)} ${y + flat * Math.sin(angle)})`);
+
+      const percent = Math.floor(printed * 100);
+      find('.percent').textContent = `${percent}%`;
+      find('.progress').setAttribute('aria-valuenow', String(percent));
+      find<HTMLElement>('.progress').style.setProperty('--done', String(printed));
+      if (printed === 1 && opened) finish(opened);
+      else requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+
+    /** The star lights up and flies to where it is in the scene. */
+    function finish(to: Opened) {
+      find('.doing').textContent = 'Healthy';
+      loader.classList.add('shining');
+      const from = find('.star').getBoundingClientRect();
+      const box = drawing.getBoundingClientRect();
+      const middle = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+      const isInView = to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight;
+      setTimeout(() => {
+        if (!calm && isInView) {
+          drawing.style.transformOrigin = `${middle.x - box.x}px ${middle.y - box.y}px`;
+          drawing.style.transform = `translate(${to.x - middle.x}px, ${to.y - middle.y}px) scale(${to.radius / (from.width / 2)})`;
+        }
+        leave();
+      }, 450);
+    }
+
+    function leave() {
+      if (loader.classList.contains('leaving')) return;
+      loader.classList.add('leaving');
+      page.classList.remove('loading');
+      setTimeout(() => loader.remove(), 1300);
+      for (const [type, listener] of listeners) removeEventListener(type, listener);
+      try {
+        sessionStorage.setItem('has-loaded', 'yes'); // once per visit is enough
+      } catch {} // some browsers don't allow it, and then it just comes back
+    }
+
+    const listeners: [string, (event: Event) => void][] = [
+      ['scene-progress', (event) => {
+        const { step, done } = (event as CustomEvent<Progress>).detail;
+        goal = Math.max(goal, done);
+        find('.doing').textContent = DOING[step];
+      }],
+      ['scene-opened', (event) => {
+        opened = (event as CustomEvent<Opened>).detail;
+        goal = 1;
+      }],
+      ['keydown', (event) => (event as KeyboardEvent).key === 'Escape' && leave()],
+      // Somebody who starts to scroll wants to read.
+      ['scroll', leave],
+    ];
+    for (const [type, listener] of listeners) addEventListener(type, listener, { passive: true });
+    find('.skip').addEventListener('click', leave);
+    setTimeout(leave, LONGEST * 1000 - performance.now());
+  }
+</script>
+
+<style>
+  .loader {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+    background: #000;
+  }
+  :global(.loading) .loader,
+  .loader.leaving {
+    display: grid;
+  }
+  /* If the script never comes, this takes the screen away. */
+  :global(.loading) .loader {
+    animation: give-up 0.6s 8s forwards;
+  }
+  @keyframes give-up {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  .who {
+    justify-self: start;
+    padding: clamp(1.25rem, 4vw, 2.25rem);
+    color: var(--quiet);
+    font-size: 0.9375rem;
+  }
+  .who b {
+    display: block;
+    color: var(--text);
+    font: 600 1.75rem/1.1 var(--head);
+    text-transform: uppercase;
+  }
+
+  svg {
+    width: min(46vh, 74vw);
+    overflow: visible;
+  }
+  .star {
+    filter: brightness(0.62);
+    transition: filter 0.4s;
+  }
+  .bead {
+    fill: none;
+    stroke: var(--hot);
+    stroke-width: 3;
+    stroke-dasharray: 35 65;
+    filter: drop-shadow(0 0 4px var(--hot));
+  }
+  .nozzle {
+    /* The cables come from out of sight. */
+    mask-image: linear-gradient(transparent, #000 25%);
+  }
+
+  .progress {
+    align-self: start;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: min(17rem, 74vw);
+    margin-top: 1.5rem;
+    padding-bottom: 0.5rem;
+    color: var(--soft);
+    font: 600 1.0625rem/1.3 var(--head);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    /* A thin line that fills up. */
+    background:
+      linear-gradient(var(--red), var(--red)) bottom left / calc(var(--done, 0) * 100%) 2px no-repeat,
+      linear-gradient(var(--line), var(--line)) bottom left / 100% 2px no-repeat;
+  }
+  .percent {
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skip {
+    position: absolute;
+    right: clamp(1.25rem, 4vw, 2.25rem);
+    bottom: clamp(1.25rem, 4vw, 2.25rem);
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--line-strong);
+    background: #000;
+    color: var(--text);
+    font: 600 0.9375rem/1.2 'Public Sans', sans-serif;
+    cursor: pointer;
+  }
+  .skip:hover {
+    border-color: var(--red);
+  }
+  .skip kbd {
+    margin-left: 0.4rem;
+  }
+
+  /* Done: the nozzle goes up and the star lights up. */
+  .nozzle,
+  .bead {
+    transition: opacity 0.3s, translate 0.4s ease-in;
+  }
+  .shining .nozzle {
+    opacity: 0;
+    translate: 0 -60px;
+  }
+  .shining .bead {
+    opacity: 0;
+  }
+  .shining .star {
+    filter: brightness(1.1) drop-shadow(0 0 14px var(--red));
+  }
+
+  /* And then the page takes over. Only the star is left, on its way to its place. */
+  .leaving {
+    background: transparent;
+    pointer-events: none;
+    transition: background 0.7s;
+  }
+  .leaving > * {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .leaving.shining svg {
+    transition: transform 0.9s cubic-bezier(0.6, 0, 0.2, 1), opacity 0.3s 0.85s;
+  }
+</style>

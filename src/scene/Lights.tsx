@@ -15,6 +15,7 @@ import {
 import { system } from '../data/system';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
+import { tellProgress } from './pageHooks';
 
 /** Where the main light stands. */
 const SUN: [number, number, number] = [-15.9, 12.5, 7.5];
@@ -134,7 +135,9 @@ function Studio({ onReady }: { onReady: () => void }) {
     let timer: ReturnType<typeof setTimeout>;
     const programs = gl.info.programs as unknown as { isReady(): boolean }[]; // the types don't know it
     const look = () => {
-      if (programs.every((program) => program.isReady())) onReady();
+      const ready = programs.filter((program) => program.isReady()).length;
+      tellProgress('programs', ready / programs.length);
+      if (ready === programs.length) onReady();
       else timer = setTimeout(look, 50);
     };
     look();

@@ -2,6 +2,27 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 
+/** The steps of getting the scene ready, and from where to where each one is on the way to 1. */
+const STEPS = { photos: [0.1, 0.4], programs: [0.4, 1] } as const;
+export interface Progress {
+  step: 'code' | keyof typeof STEPS;
+  done: number;
+}
+/** Where the star is in the first picture, in pixels in the window. */
+export interface Opened {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/** For the loading screen. `share` is how much of this step is done, from 0 to 1. */
+export function tellProgress(step: keyof typeof STEPS, share: number): void {
+  const [from, to] = STEPS[step];
+  const detail: Progress = { step, done: from + (to - from) * share };
+  dispatchEvent(new CustomEvent('scene-progress', { detail }));
+}
+export const tellOpened = (detail: Opened) => dispatchEvent(new CustomEvent('scene-opened', { detail }));
+
 /** The body of the project that is in the middle of the window, or null between projects. */
 export function useProjectInView(): string | null {
   const [bodyId, setBodyId] = useState<string | null>(null);
