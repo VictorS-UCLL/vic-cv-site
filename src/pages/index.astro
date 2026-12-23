@@ -75,6 +75,13 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
                   <a href={project.link.url}>{project.link.text}</a>
                 </p>
               )}
+              {project.story && (
+                // The browser opens and closes this by itself, also without JavaScript.
+                <details>
+                  <summary>The full story</summary>
+                  {project.story.map((paragraph) => <p>{paragraph}</p>)}
+                </details>
+              )}
             </article>
           ))
         }

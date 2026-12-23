@@ -8,6 +8,8 @@ export interface Project {
   when?: string;
   summary: string;
   details: string;
+  /** The long version, one string per paragraph. It is folded away until somebody opens it. */
+  story?: string[];
   link?: { text: string; url: string };
 }
 
@@ -77,6 +79,11 @@ export const cv = {
       summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
       details:
         'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
+      story: [
+        'Developed as part of the UCLL Junior Workplace course in collaboration with senior students and an external company, BuildBase.',
+        'Worked with an Agile workflow using OpenProject for sprint planning and GitHub for version control, pull requests, and automated pipelines. Implemented features from user stories and contributed to the backend using Java with Spring Boot and Maven, developing and testing REST API functionality.',
+        'Participated in the CI/CD process that builds Docker images and deploys the application in a containerized environment.',
+      ],
     },
   ] satisfies Project[] as Project[],
 };
