@@ -162,6 +162,7 @@ from the star and a direction, and changes those, so every trip is a piece of a 
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
+- The logo, for the menu and the browser tab: `src/logo.svg`
 - The skills, and which projects they belong to: `src/data/skills.ts`
 - Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`.
   A project in `cv.ts` points to its body with `bodyId`

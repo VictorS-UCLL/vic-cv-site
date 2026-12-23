@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A nozzle in the shape of a V, printing the star. The edges are on whole pixels at 16 by 16. -->
+  <style>
+    .nozzle { fill: #16161a }
+    @media (prefers-color-scheme: dark) { .nozzle { fill: #fff } }
+  </style>
+  <path class="nozzle" d="M12 0h12l12 22L48 0h12L41 32H31Z"/>
+  <path class="layer" fill="#f64137" d="M4 36h32v4H4.300Z"/>
+  <path fill="#f64137" d="M5.400 44h53.200a28 28 0 0 1-53.200 0Z"/>
+</svg>

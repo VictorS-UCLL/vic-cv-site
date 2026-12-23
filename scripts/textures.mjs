@@ -282,7 +282,15 @@ async function icons() {
   });
 }
 
-const all = { sky, mercury, earth, mars, jupiter, saturn, neptune, pluto, moon, moons };
+/** For a phone that keeps the site on its home screen. The logo is in src/logo.svg. */
+async function touchIcon() {
+  const logo = readFileSync('src/logo.svg', 'utf8').replace('.nozzle { fill: #16161a }', '.nozzle { fill: #fff }');
+  const picture = await sharp(Buffer.from(logo), { density: 135 }).resize(116, 116).png().toBuffer();
+  const black = sharp({ create: { width: 180, height: 180, channels: 3, background: '#000' } });
+  await black.composite([{ input: picture, gravity: 'centre' }]).png().toFile('src/logo-touch.png');
+}
+
+const all = { sky, mercury, earth, mars, jupiter, saturn, neptune, pluto, moon, moons, touchIcon };
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

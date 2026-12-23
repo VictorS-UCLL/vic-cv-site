@@ -601,6 +601,40 @@ kbd {
   nav a:hover {
     color: var(--text);
   }
+  /* The logo. Point at it, and the nozzle prints a layer. */
+  .home svg {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.2rem;
+    overflow: visible;
+  }
+  .home .nozzle {
+    fill: var(--text);
+  }
+  .home .layer {
+    transform-origin: 4px 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .home:hover .nozzle,
+    .home:focus-visible .nozzle {
+      animation: nozzle-moves 0.7s linear;
+    }
+    .home:hover .layer,
+    .home:focus-visible .layer {
+      animation: layer-grows 0.7s linear;
+    }
+  }
+  @keyframes nozzle-moves {
+    from {
+      transform: translateX(-32px);
+    }
+  }
+  @keyframes layer-grows {
+    from {
+      transform: scaleX(0);
+    }
+  }
   nav a[aria-current='true'] {
     border-color: var(--red);
     color: var(--text);

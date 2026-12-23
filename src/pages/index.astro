@@ -5,6 +5,8 @@ import { skillGroups } from '../data/skills';
 import { system } from '../data/system';
 import headFont from '../fonts/barlow-condensed-latin-600-normal.woff2?url';
 import textFont from '../fonts/public-sans-latin-400-normal.woff2?url';
+import touchIcon from '../logo-touch.png?url&no-inline';
+import logo from '../logo.svg?raw';
 import SceneLoader from '../scene/SceneLoader';
 import '../styles/page.css';
 
@@ -27,10 +29,8 @@ const iconOf = (bodyId: string) => {
     <base target="_blank" />
     <meta name="description" content={cv.line} />
     <meta name="theme-color" content="#000000" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23F64137'/%3E%3Cpath d='M4 10h24M1.5 16h29M4 22h24' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent(logo)}`} />
+    <link rel="apple-touch-icon" href={touchIcon} />
     <link rel="preload" href={headFont} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <script is:inline>
@@ -51,6 +51,7 @@ const iconOf = (bodyId: string) => {
     <Loader />
     <main id="cv">
       <nav aria-label="Parts of this page">
+        <a class="home" href="#top" target="_self" aria-label="Back to the top" set:html={logo} />
         <a href="#about" target="_self">About</a>
         <a href="#projects" target="_self">Projects</a>
         <a href="#skills" target="_self">Skills</a>
@@ -163,7 +164,7 @@ const iconOf = (bodyId: string) => {
 
     <script>
       // Underlines the part of the page you are reading. The links work without it.
-      const links = document.querySelectorAll<HTMLAnchorElement>('nav a');
+      const links = document.querySelectorAll<HTMLAnchorElement>('nav a:not(.home)');
       const observer = new IntersectionObserver(
         (entries) => {
           for (const { target, isIntersecting } of entries) {
