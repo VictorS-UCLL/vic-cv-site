@@ -62,7 +62,14 @@ const iconOf = (bodyId: string) => {
         <h1>{cv.name}</h1>
         <p class="line">{cv.line}</p>
         <ul class="links">
-          {cv.links.map((link) => (<li><a href={link.url}>{link.text}</a></li>))}
+          {
+            cv.links.map(({ url, text }) => (
+              <li>
+                <a href={url}>{text}</a>
+                {url.startsWith('mailto:') && <span class="copied" role="status" />}
+              </li>
+            ))
+          }
         </ul>
       </header>
 
@@ -176,6 +183,25 @@ const iconOf = (bodyId: string) => {
         { rootMargin: '-40% 0px -59% 0px' }, // only a thin line across the window counts
       );
       for (const link of links) observer.observe(document.querySelector(link.hash)!);
+
+      // A click on the e-mail address copies it. Without JavaScript it is a normal mail link.
+      const email = document.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!;
+      const message = document.querySelector('.copied')!;
+      let timer = 0;
+      email.title = 'Click to copy';
+      email.addEventListener('click', async (event) => {
+        event.preventDefault();
+        try {
+          await navigator.clipboard.writeText(email.textContent!);
+          message.textContent = 'Copied';
+        } catch {
+          // Not every browser allows it, and none does on a page without https.
+          getSelection()?.selectAllChildren(email);
+          message.textContent = 'Selected, ready to copy';
+        }
+        clearTimeout(timer);
+        timer = window.setTimeout(() => (message.textContent = ''), 2500);
+      });
     </script>
   </body>
 </html>
