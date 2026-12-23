@@ -1,4 +1,5 @@
-// WHEN SOMETHING HITS A PLANET. Debris bounces off, and a big piece also knocks a hole in the ground.
+// WHEN DEBRIS HITS SOMETHING. It bounces off planets and moons, and a big piece also knocks a hole
+// in the ground of a planet.
 //
 // Nothing here repairs that hole. The loop sees a planet with a few pieces missing, and that is all
 // it needs to know.
@@ -13,15 +14,15 @@ import type { World } from './world';
 /** How much of its speed a piece keeps, straight up and along the ground. 1 would be a rubber ball. */
 const BOUNCE = 0.45;
 const SLIDE = 0.8;
-/** It takes a piece of this radius and this speed to leave a crater. Only big moons have them. */
-const BIG_ENOUGH = 0.06;
+/** It takes a piece of this radius and this speed to leave a crater. The smallest moons have none. */
+const BIG_ENOUGH = 0.05;
 const FAST_ENOUGH = 0.7;
 
 export function bounceDebris(world: World): void {
   const { bodies, blackHole, time } = world.actual;
   if (blackHole) return; // it drags everything in, and nothing stops that
   if (world.desired.every(({ id }) => bodies[id].debris.length === 0)) return;
-  const grounds = world.desired.filter((spec) => !spec.moonOf && isStanding(bodies[spec.id]));
+  const grounds = world.desired.filter((spec) => isStanding(bodies[spec.id]));
 
   for (const spec of world.desired) {
     for (const chunk of bodies[spec.id].debris) {
@@ -34,7 +35,7 @@ export function bounceDebris(world: World): void {
 
         const up = unit(from);
         chunk.position = add(bodies[ground.id].position, scale(up, touching));
-        // The planet moves as well, so what counts is how fast they move towards each other.
+        // The ground moves as well, so what counts is how fast they move towards each other.
         const moving = orbitVelocity(world.desired, ground, time);
         const speed = subtract(chunk.velocity, moving);
         const down = -dot(speed, up);
@@ -60,7 +61,8 @@ export function planetAt(world: World, point: Vec3, except: BodySpec): BodySpec 
 
 /** Breaks the crust around `spot`, which is measured from the centre of the planet. */
 export function dent(world: World, planet: BodySpec, spot: Vec3, size: number): void {
-  if (size < BIG_ENOUGH || planet.orbit === null) return; // a star doesn't even notice
+  // A star doesn't even notice, and a moon is so small that it would be a hole with a moon around it.
+  if (size < BIG_ENOUGH || planet.orbit === null || planet.moonOf) return;
   const body = world.actual.bodies[planet.id];
   const shapes = world.shapes[planet.id];
   const wide = 0.08 + 1.4 * size;

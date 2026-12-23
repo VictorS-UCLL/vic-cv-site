@@ -28,10 +28,10 @@ function shootAtPlanet(moon: BodySpec, each: (world: World) => void = () => {}) 
 }
 
 describe('debris', () => {
-  test.each(system.filter((spec) => spec.moonOf))('of $id never goes through a planet', (moon) => {
+  test.each(system.filter((spec) => spec.moonOf))('of $id never goes through a planet or another moon', (moon) => {
     shootAtPlanet(moon, ({ actual }) => {
       for (const chunk of actual.bodies[moon.id].debris) {
-        for (const ground of system.filter((spec) => !spec.moonOf)) {
+        for (const ground of system.filter((spec) => spec !== moon)) {
           expect(distance(chunk.position, actual.bodies[ground.id].position)).toBeGreaterThan(ground.radius * 0.999);
         }
       }
@@ -66,10 +66,10 @@ describe('a crater', () => {
     shootAtPlanet(smallest, (world) => expect(missing(world, planetOf(smallest).id)).toBe(0));
   });
 
-  test('is never made in the star', () => {
+  test.each([star, biggest])('is never made in $name', (spec) => {
     const world = createWorld(system);
-    dent(world, star, [0, star.radius, 0], 1);
-    expect(missing(world, star.id)).toBe(0);
+    dent(world, spec, [0, spec.radius, 0], 1);
+    expect(missing(world, spec.id)).toBe(0);
   });
 
   test('does not hide the names of the moons', () => {

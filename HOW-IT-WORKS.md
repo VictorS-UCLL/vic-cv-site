@@ -63,8 +63,8 @@ and a status like any other body, so almost nothing else had to change. Only two
 - When its planet has no pieces left, it breaks up too (`loseMoons` in `impact.ts`). That looks at
   what is there, not at what happened, so one rule covers a meteor, a throw and the black hole.
 
-Pieces of a moon that hit a planet bounce off (`bounce.ts`). A big and fast one also knocks a small
-crater in the ground. No code repairs craters: the loop sees a planet with five pieces missing, and
+Pieces of a moon bounce off planets and other moons (`bounce.ts`). A big and fast one also knocks a
+small crater in the ground of a planet. No code repairs craters: the loop sees a planet with five pieces missing, and
 the printer puts them back. The nozzle comes from the side for that, because the rest of the planet
 is in the way.
 
