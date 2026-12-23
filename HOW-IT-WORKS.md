@@ -1,6 +1,6 @@
 # How it works
 
-The page is an ordinary CV in static HTML. Next to it runs a small star system. A planet is a stack
+The page is an ordinary CV in static HTML. Behind it runs a small star system. A planet is a stack
 of printed layers: smash it or drag it away, and a reconcile loop notices and repairs it. It is the
 same idea as Argo CD: compare what should exist with what does exist, then fix the difference.
 
@@ -71,14 +71,19 @@ system.ts ──► reconcile() ──► actions ──► printer, drift ─�
 
 ## What you see
 
-Each layer is cut into wedges and rings. Pieces of the same ring share one shape, so the graphics
-card draws hundreds of them in one go (instancing). A missing piece is drawn with size zero. When
-something breaks, `fracture()` picks random pieces as seeds and every other broken piece sticks to
-the nearest seed. Each group flies off as one lump, with small lumps near the tunnel.
+A planet is cut into layers, wedges and rings. All pieces of a ring share one straight shape, and the
+graphics card bends each one to its own place in the ball (`bend` in `surface.ts`). So hundreds of
+pieces are drawn in one go (instancing) and still make a perfectly round planet. When something
+breaks, `fracture()` picks random pieces as seeds and every other broken piece sticks to the nearest
+seed. Each group flies off as one lump, and `bend` makes its cuts ragged, like broken rock.
 
-There are no models or pictures. The realistic look is geometry and light: every layer has a rounded
-edge and a dark groove (`wedge.ts`), a cut shows the infill of a print (`filament.ts`), and metal and
-plastic reflect a small room with light panels that is built in code (`Lights.tsx`).
+**Real pictures.** The planets and the sky are photographs, and craters come from measured heights.
+Every point remembers where on the planet it belongs, so a piece that flies off keeps its part of the
+map. Only the star is worked out by a formula, because there is no map of vicLab.
+`scripts/textures.mjs` made the files, and `src/textures/CREDITS.md` says where they come from.
+
+**The black hole bends light.** For every pixel around it, `BlackHole.tsx` works out from which part
+of the sky its light really came, and shows that part.
 
 ## How the page and the scene talk to each other
 
@@ -90,7 +95,7 @@ are three points of contact:
 |---|---|
 | `data-body="dotquest"` on a project | `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body |
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
-| class `exploring` on `<html>` | Explore mode. CSS stretches the scene over the window. The page under it never moves, so you come back to the same spot |
+| class `exploring` on `<html>` | Explore mode. The CV fades out and the planets move to the middle. The page never scrolls, so you come back to the same spot |
 
 The other way round, the scene only gives the page text: the names, which are real buttons, and the
 status under them. React re-renders when that text changes, never per frame. If someone's system asks
@@ -99,7 +104,7 @@ for less motion, there is no demo, no camera flight, and the planets stand still
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
-- Add or resize a body: `src/data/system.ts`
+- Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
