@@ -275,7 +275,7 @@ footer a {
   text-shadow: 0 0 3px #000, 0 0 8px #000, 0 0 14px #000;
   cursor: pointer;
   pointer-events: auto;
-  transition: opacity 0.2s;
+  transition: opacity 0.3s;
 }
 .name:hover {
   color: var(--red-soft);
@@ -283,10 +283,18 @@ footer a {
 .name:focus-visible {
   outline-offset: -2px;
 }
-/* A body out of view hides its name, unless the keyboard is on it. */
+/* On a phone the planets are small, so the names leave each other little room. */
+@media (max-width: 40rem) {
+  .name {
+    font-size: 0.875rem;
+  }
+}
+/* No room for it, or its body is out of view. It goes faster than it comes. A name that the
+   keyboard is on always stays. */
 .name[data-away]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
+  transition-duration: 0.12s;
 }
 
 /* While vicLab is down, a name without a planet would just float around. */

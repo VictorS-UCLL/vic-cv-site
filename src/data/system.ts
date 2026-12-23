@@ -77,6 +77,6 @@ export const system: BodySpec[] = [
     wedges: 16,
     surface: 'mercury', // the first planet, for my first real project
     colour: '#6E6258',
-    orbit: { radius: 2.55, periodSeconds: 60, startAngle: 3.1 },
+    orbit: { radius: 2.55, periodSeconds: 60, startAngle: 2.6 },
   },
 ];
