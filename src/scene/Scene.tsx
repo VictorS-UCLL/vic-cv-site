@@ -18,10 +18,11 @@ import { Lights } from './Lights';
 import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
-import { useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { goToProject, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
+import { isShot, MODIFIER, whenHeld } from './trigger';
 import { FIELD_OF_VIEW } from './view';
 
 /** The demo starts this long after the scene does. */
@@ -54,8 +55,17 @@ export default function Scene() {
   const onScreen = useOnScreen(stage);
   const project = useProjectInView();
   const [exploring, setExploring] = useExploreMode();
+  /** True when a name was held down by a finger. That can still end in a click. */
+  const wasHeld = useRef(false);
 
-  /** What a name does: hit a random spot on the side that faces the camera. */
+  /** A click on a planet or its name takes you to its project. */
+  function pick({ id }: BodySpec) {
+    if (!exploring) return goToProject(id);
+    setExploring(false);
+    requestAnimationFrame(() => goToProject(id)); // once the CV is back
+  }
+
+  /** Shooting at a name hits a random spot on the side that faces the camera. */
   function hitSomewhere(spec: BodySpec) {
     if (!viewer.current) return;
     const view = subtract(world.actual.bodies[spec.id].position, viewer.current.position.toArray());
@@ -63,8 +73,15 @@ export default function Scene() {
     launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius));
   }
 
-  /** Dragging and throwing without a mouse. Outside Explore mode the arrow keys keep scrolling the page. */
-  function push(event: KeyboardEvent, spec: BodySpec) {
+  /**
+   * Shooting, dragging and throwing without a mouse. Enter alone is already a click. Outside
+   * Explore mode the arrow keys keep scrolling the page.
+   */
+  function pressed(event: KeyboardEvent, spec: BodySpec) {
+    if (event.key === 'Enter' && isShot(event)) {
+      event.preventDefault();
+      return hitSomewhere(spec);
+    }
     const by = PUSHES[event.key];
     if (!exploring || !by || !viewer.current) return;
     event.preventDefault();
@@ -75,7 +92,12 @@ export default function Scene() {
   }
 
   return (
-    <div className="stage" ref={stage}>
+    // Holding a finger down would open a menu on some phones.
+    <div
+      className="stage"
+      ref={stage}
+      onContextMenu={(event) => (event.nativeEvent as PointerEvent).pointerType === 'touch' && event.preventDefault()}
+    >
       <div className="space">
         {/* Nothing is drawn while the scene is scrolled out of view. A browser already stops
             drawing in a hidden tab by itself. */}
@@ -102,6 +124,7 @@ export default function Scene() {
               spec={spec}
               textures={textures}
               canDrag={exploring}
+              onPick={() => pick(spec)}
               onHit={(spot, view) => launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius))}
             />
           ))}
@@ -126,9 +149,21 @@ export default function Scene() {
             ref={(button) => void (names.current[spec.id] = button)}
             className="name"
             type="button"
-            aria-label={`${spec.orbit ? 'Smash' : 'Take down'} ${spec.name}, now ${statuses[spec.id]}`}
-            onClick={() => hitSomewhere(spec)}
-            onKeyDown={(event) => push(event, spec)}
+            aria-label={`${spec.name}, now ${statuses[spec.id]}. Go to this project`}
+            onPointerDown={(event) => {
+              wasHeld.current = false;
+              if (event.pointerType !== 'touch') return;
+              whenHeld(event, () => {
+                wasHeld.current = true;
+                hitSomewhere(spec);
+              });
+            }}
+            onClick={(event) => {
+              if (wasHeld.current) return;
+              if (isShot(event)) hitSomewhere(spec);
+              else pick(spec);
+            }}
+            onKeyDown={(event) => pressed(event, spec)}
             onKeyUp={() => releaseBody(world, spec.id)}
             onBlur={() => releaseBody(world, spec.id)}
           >
@@ -143,10 +178,17 @@ export default function Scene() {
       <div className="controls">
         <div>
           <p>
-            {exploring
-              ? 'Pick a planet to smash it, drag it off its orbit, or throw it out of the picture.'
-              : 'Pick a planet to smash it, or the star to take everything down.'}
-            {exploring && <span className="keys"> By keyboard: Tab to its name, then the arrow keys, with Shift to throw.</span>}
+            {/* page.css shows the first one with a mouse, and the second one on a touch screen. */}
+            <span className="with-mouse">
+              Click a planet to read about it. {MODIFIER}+click shoots a meteor, and vicLab takes everything down with it.
+            </span>
+            <span className="with-finger">
+              Tap a planet to read about it. Hold it to shoot a meteor, and vicLab takes everything down with it.
+            </span>
+            {exploring && ' Drag a planet off its orbit, or throw it out of the picture.'}
+            {exploring && (
+              <span className="with-mouse"> By keyboard: Tab to its name, then the arrow keys, with Shift to throw.</span>
+            )}
           </p>
           <p className="honest">
             A real reconcile loop, running in your browser. It isn't connected to my cluster.

@@ -148,6 +148,11 @@ article {
   grid-template-columns: 3.5rem 1fr;
   column-gap: 1.25rem;
 }
+/* You came here by clicking its planet. */
+article:focus {
+  outline: none;
+  border-color: var(--red);
+}
 article img {
   grid-row: 1 / 9; /* next to all of the text, however many lines there are */
 }
@@ -276,6 +281,8 @@ footer a {
   cursor: pointer;
   pointer-events: auto;
   transition: opacity 0.3s;
+  user-select: none; /* holding a finger on it shoots, and must not select the text */
+  -webkit-touch-callout: none;
 }
 .name:hover {
   color: var(--red-soft);
@@ -350,10 +357,16 @@ footer a {
   line-height: 1.5;
   text-shadow: 0 0 6px #000, 0 0 14px #000;
 }
-/* There are no arrow keys on a phone. */
+/* The help says what to do with a mouse, or on a touch screen what to do with a finger. */
+.with-finger {
+  display: none;
+}
 @media (pointer: coarse) {
-  .keys {
+  .with-mouse {
     display: none;
+  }
+  .with-finger {
+    display: inline;
   }
 }
 .honest {

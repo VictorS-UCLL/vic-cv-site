@@ -12,6 +12,7 @@ import { createPiece } from './piece';
 import { createSurface } from './surface';
 import type { Textures } from './textures';
 import { distanceOutOfSight, Hand, isHard } from './throwing';
+import { isShot, whenHeld } from './trigger';
 
 /** How long a new piece takes to rise to its full height. */
 const LAYING_SECONDS = 0.1;
@@ -42,12 +43,14 @@ interface Props {
   textures: Textures;
   /** In Explore mode a planet can be dragged off its orbit. */
   canDrag: boolean;
-  /** Called with the clicked spot, measured from the centre, and the direction you look in. */
+  /** A simple click. */
+  onPick: () => void;
+  /** A shot: the spot that was hit, measured from the centre, and the direction you look in. */
   onHit: (spot: Vec3, view: Vec3) => void;
 }
 
 /** Draws one body from the actual state. It decides nothing. */
-export function Body({ world, spec, textures, canDrag, onHit }: Props) {
+export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
   const group = useRef<Group>(null);
   const whole = useRef<Mesh>(null);
   // One mesh per ring, because the pieces of a ring share a shape.
@@ -56,6 +59,8 @@ export function Body({ world, spec, textures, canDrag, onHit }: Props) {
   const days = useRef(0);
   /** While the mouse is down: where it went down, and from there to the middle of the body. */
   const grip = useRef<{ x: number; y: number; toCentre: Vec3; hand: Hand }>(null);
+  /** True when a finger was held down. The browser may still call that a click afterwards. */
+  const wasHeld = useRef(false);
   const { camera, size } = useThree();
 
   const shapes = world.shapes[spec.id];
@@ -103,13 +108,27 @@ export function Body({ world, spec, textures, canDrag, onHit }: Props) {
 
   function clicked(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
-    if (event.delta > CLICK_PLAY) return; // that was a drag
+    if (event.delta > CLICK_PLAY || wasHeld.current) return; // that was a drag, or a shot already
+    if (isShot(event.nativeEvent)) shoot(event);
+    else onPick();
+  }
+
+  function shoot(event: ThreeEvent<MouseEvent>) {
     const spot = subtract(event.point.toArray(), world.actual.bodies[spec.id].position);
-    onHit(spot, event.ray.direction.toArray());
+    // The planet may have moved on while a finger was held down, so put the spot back on it.
+    onHit(multiply(unit(spot), spec.radius), event.ray.direction.toArray());
   }
 
   function pressed(event: ThreeEvent<PointerEvent>) {
     event.stopPropagation();
+    wasHeld.current = false;
+    if (event.nativeEvent.pointerType === 'touch') {
+      whenHeld(event.nativeEvent, () => {
+        wasHeld.current = true;
+        grip.current = null; // it can't be dragged any more
+        shoot(event);
+      });
+    }
     if (!canDrag || !spec.orbit) return;
     // From now on this body gets all the mouse moves, even when the mouse is faster than it.
     (event.target as Element).setPointerCapture(event.pointerId);

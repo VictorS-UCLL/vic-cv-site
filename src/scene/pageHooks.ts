@@ -1,4 +1,4 @@
-// How the scene follows the page. The page itself knows nothing about the scene.
+// How the scene and the page work together. The page itself knows nothing about the scene.
 
 import { useEffect, useState, type RefObject } from 'react';
 
@@ -24,6 +24,15 @@ export function useProjectInView(): string | null {
   }, []);
 
   return bodyId;
+}
+
+/** Scrolls to the project that a body stands for, and takes the keyboard there as well. */
+export function goToProject(bodyId: string): void {
+  const project = document.querySelector<HTMLElement>(`[data-body="${bodyId}"]`);
+  if (!project) return;
+  project.scrollIntoView({ block: 'center' }); // smooth or not is up to page.css
+  project.tabIndex = -1; // makes it possible to put the keyboard on it
+  project.focus({ preventScroll: true });
 }
 
 /** False once an element has been scrolled out of the window. */

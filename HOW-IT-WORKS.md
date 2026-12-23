@@ -31,7 +31,8 @@ not being fixed yet) → `Progressing` (being fixed) → `Synced` (all in place,
 
 ## When a meteor hits a planet
 
-`impact.ts` does this in two steps, and nothing is left standing:
+You shoot one with Ctrl+click, or by holding a finger on a planet (`trigger.ts`). `impact.ts` does the
+rest in two steps, and nothing is left standing:
 
 1. **The tunnel.** The meteor flies in a straight line and goes in exactly where you clicked. Every
    piece within reach of that line breaks off. Through the middle that is a long tunnel, near the
@@ -103,12 +104,11 @@ of the sky its light really came, and shows that part.
 ## How the page and the scene talk to each other
 
 `src/pages/index.astro` turns `src/data/cv.ts` into HTML when the site is built. The page is complete
-without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. There
-are three points of contact:
+without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. There are three points of contact:
 
 | On the page | What it does |
 |---|---|
-| `data-body="dotquest"` on a project | `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body |
+| `data-body="dotquest"` on a project | Works both ways. `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body. Click a body, and `goToProject` scrolls the page to its project |
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
 | class `exploring` on `<html>` | Explore mode. The CV fades out and the planets move to the middle. The page never scrolls, so you come back to the same spot |
 
