@@ -503,12 +503,8 @@ footer a {
 .help {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
+  grid-column: 1;
   gap: 0.45rem 1.6rem;
-}
-.help b {
-  color: var(--red-soft);
-  font-weight: 600;
 }
 /* Looks like a key you can press. */
 kbd {
@@ -524,7 +520,7 @@ kbd {
   text-transform: uppercase;
 }
 .mood {
-  grid-column: 1 / -1; /* the whole width, so a longer text doesn't move the planets */
+  grid-column: 1;
   color: var(--text);
   font: 600 1.125rem/1.2 var(--head);
   letter-spacing: 0.02em;
@@ -532,6 +528,67 @@ kbd {
 .honest {
   color: var(--quiet);
   font-size: 0.8125rem;
+}
+/* The big red button: a cap on a dark metal ring. It sinks into the ring when you press it. */
+.end {
+  display: grid;
+  grid-area: 1 / 2 / 3;
+  justify-items: center;
+  gap: 0.4rem;
+  width: 6.5rem;
+  margin-bottom: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 0.9375rem/1 var(--head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.end-base {
+  padding: 0.5rem;
+  border-radius: 50%;
+  background: linear-gradient(#4a4a50, #17171a 45%, #2a2a2e);
+  box-shadow: 0 0 0 1px #000, 0 0.3rem 0.9rem #000;
+}
+.end-cap {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 22%, #ff9d94, var(--red) 42%, #b3201a 100%);
+  box-shadow: 0 0.4rem 0 #7a130f, 0 0.55rem 0.5rem #000;
+  transform: translateY(-0.3rem);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.3s;
+}
+.end:hover .end-cap {
+  box-shadow: 0 0.25rem 0 #7a130f, 0 0.4rem 0.5rem #000;
+  filter: brightness(1.12);
+  transform: translateY(-0.15rem);
+}
+.end:active .end-cap,
+.end[aria-disabled='true'] .end-cap {
+  box-shadow: 0 0 0 #7a130f, 0 0 0.3rem #000;
+  transform: none;
+}
+.end[aria-disabled='true'] {
+  color: var(--quiet);
+  cursor: default;
+}
+.end[aria-disabled='true'] .end-cap {
+  filter: brightness(0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .end:not(:hover, [aria-disabled='true']) .end-cap {
+    animation: tempt 3.6s ease-in-out infinite;
+  }
+}
+@keyframes tempt {
+  50% {
+    filter: brightness(1.22);
+  }
 }
 .explore {
   flex: none;

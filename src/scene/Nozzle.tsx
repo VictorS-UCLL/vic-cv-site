@@ -50,8 +50,9 @@ export function Nozzle({ world, spec, faded }: { world: World; spec: BodySpec; f
     const { position, printer } = world.actual.bodies[spec.id];
     const [x, y, z] = printer.tip;
     // Slow at both ends, so it settles on the print instead of bumping into it.
-    const down = printer.lowered ** 2 * (3 - 2 * printer.lowered);
-    group.current.visible = down > 0 && !faded.current[spec.id];
+    // When its planet fades away, it pulls up and out of sight.
+    const down = printer.lowered ** 2 * (3 - 2 * printer.lowered) * (1 - (faded.current[spec.id] ?? 0));
+    group.current.visible = down > 0;
     if (down === 0) return void (wasUp.current = true);
     // It prints from straight above. But over a hole in a planet there is more planet, so for a
     // repair it comes from the side, square to the ground.
@@ -70,7 +71,7 @@ export function Nozzle({ world, spec, faded }: { world: World; spec: BodySpec; f
     const isNear = camera.position.distanceTo(group.current.position) < DETAILS_WITHIN;
     for (const part of details.current) part.visible = isNear;
     if (!calm) fan.current.rotation.z += elapsed * FAN_SPEED;
-    bead.current.visible = printer.lowered === 1 && printer.queue.length > 0;
+    bead.current.visible = down === 1 && printer.queue.length > 0;
   });
 
   // Everything is built upwards from the tip, which sits at the origin of the group.

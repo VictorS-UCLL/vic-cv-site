@@ -2,6 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { use, useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { NeutralToneMapping, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
+import { isOutage, startSupernova } from '../loop/blackHole';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { launchMeteor } from '../loop/impact';
 import type { Statuses } from '../loop/reconcile';
@@ -13,6 +14,7 @@ import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
+import { EndButton } from './EndButton';
 import { Focus, type Faded } from './Focus';
 import { Help, Mood } from './Help';
 import { Labels } from './Labels';
@@ -47,6 +49,7 @@ export default function Scene() {
   // should not re-render for that. Only the statuses are React state, because they are text on the page.
   const [world] = useState(() => createWorld(calm ? system.map(standStill) : system));
   const [statuses, setStatuses] = useState(world.statuses);
+  const [outage, setOutage] = useState(false);
 
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -64,7 +67,8 @@ export default function Scene() {
   const wasHeld = useRef(false);
 
   // The body to see up close, or null to see everything. With reduced motion the camera never flies.
-  const lookAt = exploring || calm ? null : project;
+  // When the world ends you see that, wherever you were, and afterwards you go back.
+  const lookAt = exploring || calm || outage ? null : project;
 
   /** A click on a body or its name takes you to its project. A moon belongs to that of its planet. */
   function pick(spec: BodySpec) {
@@ -122,8 +126,8 @@ export default function Scene() {
           resize={{ scroll: false, debounce: 0 }}
           aria-hidden
         >
-          <Simulation world={world} onChange={setStatuses} />
-          <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
+          <Simulation world={world} onChange={setStatuses} onOutage={setOutage} />
+          <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} isOutage={outage} viewer={viewer} />
           <Focus world={world} lookAt={lookAt} faded={faded} />
           <Lights world={world} lookAt={lookAt} onReady={isReady} onSharpness={setSharpness} />
           <Sky world={world} sky={textures.sky} faded={faded} />
@@ -198,7 +202,8 @@ export default function Scene() {
 
       <div className="controls">
         <Help exploring={exploring} />
-        <Mood statuses={statuses} />
+        <Mood statuses={statuses} isOutage={outage} />
+        <EndButton isOutage={outage} onPress={() => startSupernova(world)} />
         <p className="honest">
           A real reconcile loop, running in your browser. It isn't connected to my cluster.
         </p>
@@ -232,11 +237,19 @@ function Opening() {
 const standStill = (spec: BodySpec): BodySpec =>
   spec.orbit ? { ...spec, orbit: { ...spec.orbit, periodSeconds: Infinity } } : spec;
 
+interface SimulationProps {
+  world: World;
+  onChange: (statuses: Statuses) => void;
+  onOutage: (isOutage: boolean) => void;
+}
+
 /** Moves the world forward once per frame. */
-function Simulation({ world, onChange }: { world: World; onChange: (statuses: Statuses) => void }) {
+function Simulation({ world, onChange, onOutage }: SimulationProps) {
   useFrame((_, elapsed) => {
     step(world, elapsed);
-    onChange(world.statuses); // the same object when nothing changed, and then React does nothing
+    // Mostly the same as last time, and then React does nothing.
+    onChange(world.statuses);
+    onOutage(isOutage(world));
   }, -1); // -1 runs this before the components that draw
   return null;
 }

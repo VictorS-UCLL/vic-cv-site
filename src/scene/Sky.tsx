@@ -14,6 +14,7 @@ import {
   type Texture,
 } from 'three';
 import { system, type BodySpec } from '../data/system';
+import { isOutage } from '../loop/blackHole';
 import type { World } from '../loop/world';
 import type { Faded } from './Focus';
 
@@ -139,11 +140,12 @@ const LINE = {
   fragmentShader: /* glsl */ `
     uniform vec3 planet;
     uniform float radius;
+    uniform float strength;
     varying vec3 inWorld;
     void main() {
       // Stops short of the planet, so the line never runs over its surface.
       float gap = smoothstep(1.3, 2.6, distance(inWorld, planet) / radius);
-      gl_FragColor = vec4(vec3(0.75), 0.42 * gap);
+      gl_FragColor = vec4(vec3(0.75), 0.42 * gap * strength);
     }
   `,
 };
@@ -156,13 +158,20 @@ interface OrbitProps {
   faded: RefObject<Faded>;
 }
 
+/** Higher is faster. */
+const COME_AND_GO = 2.5;
+
 /** The path of a planet: a thin circle with a gap where the planet is. */
 function Orbit({ world, spec, radius, circle, faded }: OrbitProps) {
   const line = useMemo(() => {
-    const uniforms = { planet: { value: new Vector3() }, radius: { value: spec.radius } };
+    const uniforms = { planet: { value: new Vector3() }, radius: { value: spec.radius }, strength: { value: 1 } };
     return new ShaderMaterial({ ...LINE, uniforms, transparent: true, depthWrite: false });
   }, [spec.radius]);
-  useFrame(() => {
+  useFrame((_, elapsed) => {
+    // Without a star there is nothing to circle around.
+    const goal = isOutage(world) && !world.actual.supernova ? 0 : 1;
+    const { strength } = line.uniforms;
+    strength.value += (goal - strength.value) * Math.min(elapsed * COME_AND_GO, 1);
     line.uniforms.planet.value.set(...world.actual.bodies[spec.id].position);
     // No planet, no gap in the line.
     line.uniforms.radius.value = spec.radius * Math.max(1 - (faded.current[spec.id] ?? 0), 0.001);

@@ -7,6 +7,7 @@ import type { World } from '../loop/world';
 import type { Faded } from './Focus';
 import { SUN_DIRECTION } from './sun';
 import { NOISE, noiseUniforms } from './noise';
+import { starHeat, starSize } from './supernova';
 
 /** What has air around it: its colour, and how thick it looks. The Moon has none. */
 const AIR: Partial<Record<SurfaceName, { colour: string; strength: number }>> = {
@@ -55,6 +56,7 @@ const GLOW = /* glsl */ `
     stays when there is only a crater in the ground. */
 export function Air({ world, spec, faded }: { world: World; spec: BodySpec; faded: RefObject<Faded> }) {
   const shell = useRef<Mesh>(null);
+  const shown = useRef(0);
   const air = AIR[spec.surface];
   const material = useMemo(
     () =>
@@ -80,8 +82,9 @@ export function Air({ world, spec, faded }: { world: World; spec: BodySpec; fade
     const body = world.actual.bodies[spec.id];
     shell.current.position.set(...body.position);
     material.uniforms.centre.value.copy(shell.current.position);
-    material.uniforms.strength.value = follow(material.uniforms.strength.value, isStanding(body) ? air.strength : 0, elapsed);
-    shell.current.visible = !faded.current[spec.id]; // gone first, back last
+    shown.current = follow(shown.current, isStanding(body) && !world.actual.blackHole ? air.strength : 0, elapsed); // the shockwave blows it away
+    material.uniforms.strength.value = shown.current * (1 - (faded.current[spec.id] ?? 0));
+    shell.current.visible = material.uniforms.strength.value > 0;
   });
 
   if (!air) return null;
@@ -133,7 +136,9 @@ export function Corona({ world, calm }: { world: World; calm: boolean }) {
     if (!sheet.current) return;
     sheet.current.quaternion.copy(camera.quaternion); // always faces you
     const { bodies, supernova, time } = world.actual;
-    const goal = isComplete(bodies[star.id].placedAt) ? 1 + 2.5 * (supernova?.progress ?? 0) ** 2 : 0;
+    const progress = supernova?.progress ?? 0;
+    sheet.current.scale.setScalar(star.radius * starSize(progress));
+    const goal = isComplete(bodies[star.id].placedAt) ? starHeat(progress) ** 0.6 : 0;
     material.uniforms.strength.value = follow(material.uniforms.strength.value, goal, elapsed);
     material.uniforms.time.value = calm ? 0 : time;
   });

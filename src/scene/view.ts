@@ -69,6 +69,11 @@ export function overview(wideness: number): View {
   return { from: add(OVERVIEW.at, offset), at: OVERVIEW.at };
 }
 
+/** The front row for the end of the world: lower than the overview, and much closer to the star. */
+export function frontRow(wideness: number): View {
+  return { from: scale([0, 9.2, 16.5], Math.max(1, 1.15 / wideness)), at: [0, 0, 0] };
+}
+
 export function closeUp(spec: BodySpec, position: Vec3, wideness: number): View {
   // From the same side as the overview, but more from the outside of the orbit. That way the
   // star is never between you and the planet.

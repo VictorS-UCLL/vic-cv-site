@@ -81,6 +81,8 @@ export interface BlackHole {
   pull: number;
   /** True once there is nothing left to swallow. */
   closing: boolean;
+  /** How long ago it closed. */
+  darkFor: number;
 }
 
 export interface ActualState {
@@ -128,7 +130,7 @@ export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => p
  * True for a body that is all there, apart from a hole or two. It is printed from the bottom up, so
  * without its very last piece it isn't standing yet.
  */
-export function isStanding({ placedAt }: BodyState): boolean {
+export function isStanding({ placedAt }: Pick<BodyState, 'placedAt'>): boolean {
   if (!placedAt.includes(null)) return true; // nearly always, and quick to find out
   return placedAt.at(-1) !== null && placedAt.filter((time) => time === null).length < 0.1 * placedAt.length;
 }

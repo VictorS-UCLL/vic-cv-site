@@ -130,7 +130,7 @@ describe('rebuild order', () => {
 
   test('nothing is printed while there is a black hole', () => {
     const actual = damaged({ star: [7], planet: [5] });
-    actual.blackHole = { age: 1, radius: 1, pull: 1, closing: false };
+    actual.blackHole = { age: 1, radius: 1, pull: 1, closing: false, darkFor: 0 };
     const result = run(actual);
     expect(result.actions).toEqual([]);
     expect(result.star).toBe('OutOfSync');

@@ -19,6 +19,7 @@ import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
 import { Judge, STEPS } from './quality';
 import { SUN } from './sun';
+import { starHeat } from './supernova';
 
 interface Props {
   world: World;
@@ -176,8 +177,8 @@ function StarLight({ world }: { world: World }) {
     const complete = pieces.includes(null) ? pieces.filter((placedAt) => placedAt !== null).length / pieces.length : 1;
 
     // One flash that lights the planets from the inside out. Skipped with reduced motion.
-    const flash = calm || !blackHole ? 0 : 160 * Math.exp(-blackHole.age * 5);
-    light.current.intensity = 26 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
+    const flash = calm || !blackHole ? 0 : 500 * Math.exp(-blackHole.age * 3.5);
+    light.current.intensity = 26 * complete * (supernova ? starHeat(supernova.progress) ** 0.5 : 1) + flash;
   });
   // It gets weaker with distance. Real light has a decay of 2, but then the outer planets get nothing.
   return <pointLight ref={light} color="#FF8468" decay={1.5} />;

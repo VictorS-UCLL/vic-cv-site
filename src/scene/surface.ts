@@ -9,7 +9,17 @@
 // Every point remembers where on the planet it belongs, so a piece that flies off takes its part
 // of the map with it.
 
-import { Color, Matrix3, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Texture } from 'three';
+import {
+  Color,
+  CustomBlending,
+  Matrix3,
+  Matrix4,
+  MeshDepthMaterial,
+  MeshStandardMaterial,
+  OneFactor,
+  Vector3,
+  type Texture,
+} from 'three';
 import type { BodySpec, SurfaceName } from '../data/system';
 import { NOISE, noiseUniforms } from './noise';
 import { SUN_DIRECTION } from './sun';
@@ -313,9 +323,7 @@ const TOOLS = /* glsl */ `
 `;
 
 const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
-  // Fades by leaving out more and more pixels, in a fine pattern. Real transparency would have to be
-  // drawn from back to front, and then you would see the far side of the planet through it.
-  if (fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.0058)))) < faded) discard;
+  diffuseColor.a = 1.0 - faded;
   vec3 outwards = normalize(atRest);
   vec3 onGlobe = globe * outwards;
   vec3 east = normalize(vec3(onGlobe.z, 0.0001, -onGlobe.x)) * globe;
@@ -437,6 +445,19 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     shader.vertexShader = insert(vertex, 'begin_vertex', PLACE_SHADOW);
   };
 
+  // For a planet that fades. If it was drawn half see-through just like that, you would see the rock
+  // inside it. So first this marks how far away its outside is, without any colour. Then the graphics
+  // card leaves out everything behind that.
+  const outside = new MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  outside.onBeforeCompile = shadow.onBeforeCompile;
+  outside.transparent = true;
+
+  // The blending is always set up, or Three.js would prepare a second program without it.
+  for (const each of [material, whole]) {
+    each.blending = CustomBlending;
+    each.blendSrcAlpha = OneFactor;
+  }
+
   const radians = Math.PI / 180;
   const tilt = new Matrix4().makeRotationX((look.away ?? 0) * radians).multiply(new Matrix4().makeRotationZ(look.tilt * radians));
   const spin = new Matrix4();
@@ -444,7 +465,13 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     material,
     whole,
     shadow,
+    outside,
     uniforms,
+    /** 0 is all there, 1 is gone. What is see-through has to be drawn after everything behind it. */
+    fade(faded: number) {
+      uniforms.faded.value = faded;
+      material.transparent = whole.transparent = faded > 0;
+    },
     /** Turns the map around the axis of the planet. `days` counts how often it went round. */
     turnTo(days: number) {
       spin.makeRotationY((look.facing * Math.PI) / 180 - days * 2 * Math.PI);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { moonReach, system, type BodySpec } from '../data/system';
 import { skillGroups } from '../data/skills';
-import { isLost } from './blackHole';
+import { isLost, isOutage } from './blackHole';
 import { fracture } from './debris';
 import { holdBody, throwBody } from './drift';
 import { launchMeteor } from './impact';
@@ -214,6 +214,37 @@ describe('when the star goes down', () => {
 
     runUntil(world, () => world.statuses[planet.id] === 'Progressing');
     expect(lost()).toEqual([]);
+  });
+
+  test('every name goes away once, and comes back once: when its own rebuild starts', () => {
+    const world = createWorld(system);
+    destroy(world, star.id);
+    const changes = Object.fromEntries(system.map((spec) => [spec.id, 0]));
+    const before = Object.fromEntries(system.map((spec) => [spec.id, false]));
+    runUntil(world, () => {
+      for (const spec of system) {
+        const now = isLost(world, spec);
+        if (now !== before[spec.id]) changes[spec.id] += 1;
+        // The loop needs one tick to see that the star can be rebuilt.
+        if (!now && before[spec.id] && spec !== star) expect(world.statuses[spec.id]).toBe('Progressing');
+        before[spec.id] = now;
+      }
+      return !isOutage(world) && allMissing(world) === 0;
+    });
+    for (const spec of system) expect(changes[spec.id]).toBeLessThanOrEqual(2);
+    expect(Object.values(before).every((lost) => !lost)).toBe(true);
+  });
+
+  test('the shockwave takes the moons and some crust, from the inside out', () => {
+    const world = createWorld(system);
+    destroy(world, star.id);
+    const [near, far] = [planets[0], planets.at(-1)!];
+    const crust = (spec: BodySpec) => missing(world, spec.id) / world.shapes[spec.id].length;
+    runUntil(world, () => crust(near) > 0);
+    expect(crust(far)).toBe(0);
+    runUntil(world, () => crust(far) > 0);
+    for (const spec of planets.slice(3)) expect(crust(spec)).toBeLessThan(0.3); // most of it is still there
+    for (const spec of system.filter(({ moonOf }) => moonOf === near.id)) expect(crust(spec)).toBe(1);
   });
 
   test('a planet that is hit on its own is never lost', () => {

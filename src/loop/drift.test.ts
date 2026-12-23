@@ -148,7 +148,7 @@ describe('throwing a planet', () => {
     expect(isGone(world, moon.id)).toBe(true);
     expect(isGone(world, planet.id)).toBe(true);
     expect(world.actual.bodies[planet.id].debris.length).toBeGreaterThan(10);
-    run(world, 20);
+    run(world, 22);
     for (const spec of system) expect(world.statuses[spec.id]).toBe(statusAtRest(spec));
   });
 

@@ -4,11 +4,12 @@ import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3, type Group, typ
 import type { BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { RINGS, type PieceShape } from '../loop/pieces';
-import { COOLING_SECONDS, isStanding, type ActualState, type BodyState } from '../loop/state';
+import { COOLING_SECONDS, isStanding, type BodyState } from '../loop/state';
 import { add, length, scale as multiply, subtract, unit, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { createPiece } from './piece';
+import { starHeat, starSize } from './supernova';
 import { createSurface } from './surface';
 import type { Faded } from './Focus';
 import type { Textures } from './textures';
@@ -57,6 +58,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
   const whole = useRef<Mesh>(null);
   // One mesh per ring, because the pieces of a ring share a shape.
   const meshes = useRef<InstancedMesh[]>([]);
+  const outsides = useRef<InstancedMesh[]>([]);
   const [calm] = useState(wantsLessMotion);
   // A moon starts with the middle of its map towards its planet.
   const days = useRef(spec.moonOf ? -spec.orbit!.startAngle / (2 * Math.PI) - 0.25 : 0);
@@ -81,7 +83,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
     if (!group.current || !whole.current) return;
 
     group.current.position.set(...body.position);
-    group.current.scale.setScalar(spec.orbit ? 1 : swell(actual));
+    group.current.scale.setScalar(spec.orbit || !actual.supernova ? 1 : starSize(actual.supernova.progress));
 
     // A body that is whole and cold is drawn as one smooth ball. That looks the same as all its
     // pieces together, and it saves the graphics card a lot of work.
@@ -89,7 +91,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
     const isWhole = !spec.printed && body.debris.length === 0 && world.statuses[spec.id] === 'Healthy';
     const showPieces = !isWhole || actual.time < WARM_UP_SECONDS;
     const fading = faded.current[spec.id] ?? 0;
-    uniforms.faded.value = fading;
+    surface.fade(fading);
     group.current.visible = fading < 1;
     whole.current.visible = isWhole;
     whole.current.castShadow = fading < 0.5;
@@ -97,6 +99,10 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
       mesh.visible = showPieces && fading < 1;
       mesh.castShadow = fading < 0.5;
     }
+    outsides.current.forEach((mesh, ring) => {
+      mesh.visible = showPieces && fading > 0 && fading < 1;
+      mesh.instanceMatrix = meshes.current[ring].instanceMatrix; // the same pieces in the same places
+    });
 
     // The planet turns around its axis. While it is in pieces it doesn't: every piece has to
     // keep its own part of the map.
@@ -111,7 +117,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
       // The star lights up slowly once its last piece is in, and flares before it explodes.
       const goal = isWhole ? 1 : 0.3;
       uniforms.burning.value += (goal - uniforms.burning.value) * Math.min(elapsed * 2, 1);
-      if (actual.supernova) uniforms.burning.value = 1 + 5 * actual.supernova.progress ** 2;
+      if (actual.supernova) uniforms.burning.value = starHeat(actual.supernova.progress);
     }
 
     if (showPieces) drawPieces(meshes.current, shapes, body, group.current, actual.time);
@@ -204,6 +210,17 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
       </group>
       {/* Outside the group: once a piece breaks off, it no longer travels with the planet.
           Culling is off because Three.js measures an instanced mesh once and then trusts it. */}
+      {/* First only how far away it is, for when it fades. See surface.ts. */}
+      {!spec.moonOf &&
+        geometries.map((geometry, ring) => (
+          <instancedMesh
+            key={ring}
+            ref={(mesh) => void (mesh && (outsides.current[ring] = mesh))}
+            args={[geometry, surface.outside, perRing]}
+            frustumCulled={false}
+            visible={false}
+          />
+        ))}
       {geometries.map((geometry, ring) => (
         <instancedMesh
           key={ring}
@@ -234,13 +251,6 @@ function pointedAt({ ray }: ThreeEvent<PointerEvent>): Vec3 {
   const origin = ray.origin.toArray();
   const direction = ray.direction.toArray();
   return add(origin, multiply(direction, -origin[1] / direction[1]));
-}
-
-/** Before it blows, the star swells and then falls in on itself for a moment. */
-function swell({ supernova }: ActualState): number {
-  if (!supernova) return 1;
-  const t = supernova.progress;
-  return t < 0.85 ? 1 + 0.25 * (t / 0.85) ** 2 : 1.25 - 0.75 * ((t - 0.85) / 0.15);
 }
 
 /**

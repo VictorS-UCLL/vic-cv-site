@@ -5,7 +5,7 @@ import { system } from '../data/system';
 import { distance } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
-import { closeUp, flightTo, fly, overview, viewOf, type Flight } from './view';
+import { closeUp, frontRow, flightTo, fly, overview, viewOf, type Flight } from './view';
 
 /** How fast it fills the window when Explore mode opens, and lets go of it again. */
 const GROW_SPEED = 2.4;
@@ -26,12 +26,14 @@ interface Props {
   region: RefObject<Region>;
   /** The body to look at, or null to see everything. */
   lookAt: string | null;
+  /** The world is ending, and that is best seen from the front row. */
+  isOutage: boolean;
   /** The camera itself, for the buttons outside the canvas. */
   viewer: RefObject<Camera | null>;
 }
 
 /** Turns the camera to the project you are reading about, and shakes it on impact. */
-export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
+export function CameraRig({ world, frame, region, lookAt, isOutage, viewer }: Props) {
   const [calm] = useState(wantsLessMotion);
   /** Where the camera is, and a point ahead of it that it follows. */
   const flight = useRef<{ now: Flight; ahead: Flight }>(null);
@@ -54,7 +56,8 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
     camera.setViewOffset(now.width, now.height, -now.left, -now.top, size.width, size.height);
 
     const spec = system.find(({ id }) => id === lookAt);
-    const goal = flightTo(spec ? closeUp(spec, world.actual.bodies[spec.id].position, wideness) : overview(wideness));
+    const all = isOutage && !calm ? frontRow(wideness) : overview(wideness);
+    const goal = flightTo(spec ? closeUp(spec, world.actual.bodies[spec.id].position, wideness) : all);
 
     // Goes a part of the way that is left on every frame. It follows a moving planet and copes with a
     // change of plan halfway, without any timeline. That alone would start with a jerk. So a point
@@ -67,12 +70,14 @@ export function CameraRig({ world, frame, region, lookAt, viewer }: Props) {
     camera.position.set(...from);
     camera.lookAt(...at);
 
-    const { shock, time } = world.actual;
+    const { shock, supernova, time } = world.actual;
     const age = time - shock.at;
-    if (!calm && age < 1) {
-      const strength = shock.strength * (distance(from, at) / 13) * Math.exp(-age * 8);
-      camera.position.x += Math.sin(age * 70) * strength;
-      camera.position.y += Math.cos(age * 55) * strength;
+    // It rumbles more and more before the star goes, and shakes after every blow.
+    let strength = supernova ? 0.05 * supernova.progress ** 2 : 0;
+    if (age < 1) strength += shock.strength * (distance(from, at) / 13) * Math.exp(-age * 8);
+    if (!calm && strength > 0) {
+      camera.position.x += Math.sin(time * 70) * strength;
+      camera.position.y += Math.cos(time * 55) * strength;
     }
     camera.updateMatrixWorld(); // the labels need the new position in this same frame
     viewer.current = camera;
