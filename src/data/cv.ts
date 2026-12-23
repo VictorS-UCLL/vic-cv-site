@@ -49,7 +49,7 @@ export const cv = {
     {
       bodyId: 'viclab',
       name: 'vicLab',
-      summary: 'My Kubernetes homelab on one old gaming laptop.',
+      summary: 'My Kubernetes homelab on one older gaming laptop.',
       details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD.',
       story: [
         "An older HP Pavilion gaming laptop that runs Kubernetes on bare-metal Talos Linux, managed entirely from one Git repository. If it's not in Git, it doesn't exist: if the laptop dies, I reinstall Talos, run one script, and Argo CD rebuilds the rest.",
