@@ -63,8 +63,12 @@ and a status like any other body, so almost nothing else had to change. Only two
 - When its planet has no pieces left, it breaks up too (`loseMoons` in `impact.ts`). That looks at
   what is there, not at what happened, so one rule covers a meteor, a throw and the black hole.
 
-A moon is one wave later than its planet, so it is rebuilt after it. Its name only shows up close, on
-the outside of its orbit (`Labels.tsx`).
+A moon is one wave later than its planet, so it is rebuilt after it, without a nozzle. Its name only
+shows up close, on the outside of its orbit (`Labels.tsx`).
+
+They are photos of nine real moons, like Io and Ganymede, in the real order of size. They go around in
+pairs on opposite sides of the planet, so two moons never meet, and the outer ones are slower, as
+Kepler found (`moonsOf` in `system.ts`).
 
 ## When the star goes down
 
