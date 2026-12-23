@@ -9,7 +9,8 @@ const from = process.argv[2];
 const to = 'src/textures';
 mkdirSync(to, { recursive: true });
 
-const WIDTH = 4096;
+/** Enough for the biggest planet up close on a very sharp screen. More would only be slower to load. */
+const WIDTH = 2560;
 const HEIGHT = WIDTH / 2;
 const clamp = (value, max = 255) => Math.min(Math.max(value, 0), max);
 
@@ -153,10 +154,10 @@ async function pluto() {
   for (let y = edge; y < HEIGHT; y++) {
     const down = y - edge;
     const row = Math.round(edge - down * 0.8) * WIDTH;
-    const mix = Math.min(down / 160, 1);
+    const mix = Math.min(down / (0.08 * HEIGHT), 1);
     const dark = 1 - (0.3 * down) / (HEIGHT - edge);
     for (let x = 0; x < WIDTH; x++) {
-      const elsewhere = (x + 1500) % WIDTH;
+      const elsewhere = (x + Math.round(0.37 * WIDTH)) % WIDTH;
       for (let c = 0; c < 3; c++) {
         ground[(y * WIDTH + x) * 3 + c] = (map[(row + x) * 3 + c] * (1 - mix) + map[(row + elsewhere) * 3 + c] * mix) * dark;
       }
