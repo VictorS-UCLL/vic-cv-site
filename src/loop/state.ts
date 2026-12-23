@@ -5,7 +5,7 @@ import type { BodySpec } from '../data/system';
 import type { Vec3 } from './pieces';
 
 /** A freshly printed piece is hot for this long. */
-export const COOLING_SECONDS = 0.4;
+export const COOLING_SECONDS = 0.35;
 
 export interface Debris {
   /** Which piece of the body this was, so it can be drawn in the right shape. */

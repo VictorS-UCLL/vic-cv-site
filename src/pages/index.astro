@@ -1,0 +1,38 @@
+---
+import Scene from '../scene/Scene';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smash test</title>
+  </head>
+  <body>
+    <h1>Smash test</h1>
+    <p>Click the blue planet.</p>
+    <Scene client:only="react" />
+  </body>
+</html>
+
+<style is:global>
+  /* Milestone A only: just enough to judge the smash. */
+  body {
+    margin: 1rem;
+    background: #0f1417;
+    color: #e6e8e3;
+    font-family: system-ui, sans-serif;
+  }
+  .scene {
+    height: 68vh;
+  }
+  .log {
+    min-height: 10em;
+    padding: 0;
+    list-style: none;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+  }
+</style>

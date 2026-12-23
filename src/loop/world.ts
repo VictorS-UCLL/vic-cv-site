@@ -14,9 +14,9 @@ import { updateLog, type LogLine } from './syncLog';
 const METEOR_SECONDS = 0.55;
 const HIT_PAUSE_SECONDS = 0.07; // everything freezes for a moment on impact, which sells the weight
 const BLAST_REACH = 1.45; // in body radii, measured from the point of impact
-const BLAST_SPEED = 11; // speed of a piece right at the impact
-const DAMPING = 2.4; // higher means debris slows down sooner
-export const DEBRIS_SECONDS = 2.4;
+const BLAST_SPEED = 17; // speed of a piece right at the impact
+const DAMPING = 2.2; // higher means debris slows down sooner
+export const DEBRIS_SECONDS = 1.9;
 
 export interface World {
   desired: BodySpec[];
@@ -126,7 +126,8 @@ export function smash(world: World, bodyId: string, direction: Vec3): void {
     body.debris.push({
       piece,
       position: shape.centre.map((n, i) => n + body.position[i]) as Vec3,
-      velocity: away.map((n) => (n / length) * force * BLAST_SPEED) as Vec3,
+      // Squared, so the nearest pieces shoot off while the furthest only drift loose.
+      velocity: away.map((n) => (n / length) * force ** 2 * BLAST_SPEED) as Vec3,
       spinAxis: randomDirection(),
       spinSpeed: 2 + force * 14,
       angle: 0,

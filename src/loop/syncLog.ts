@@ -15,7 +15,7 @@ export interface LogLine {
 function describe(report: BodyReport): string {
   const { status, inPlace, total, layer, layers } = report;
   if (status === 'OutOfSync') return `${total - inPlace} of ${total} pieces missing`;
-  if (status === 'Progressing') return `printing layer ${layer} of ${layers}, ${inPlace} of ${total} pieces in place`;
+  if (status === 'Progressing') return `layer ${layer} of ${layers}, ${inPlace} of ${total} pieces in place`;
   return `${inPlace} of ${total} pieces in place`;
 }
 
