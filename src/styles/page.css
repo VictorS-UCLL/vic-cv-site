@@ -221,7 +221,7 @@ footer a {
 .has-scene .stage-slot {
   display: block;
   order: -1;
-  height: 27rem;
+  height: 30rem;
 }
 .stage {
   position: relative;
@@ -347,10 +347,10 @@ footer a {
 
 .controls {
   position: relative; /* above the sky */
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
+  gap: 0.6rem 1.5rem;
   padding: 0.75rem var(--edge) 0.5rem;
   color: var(--soft);
   font-size: 0.875rem;
@@ -369,8 +369,36 @@ footer a {
     display: inline;
   }
 }
+.help {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.45rem 1.6rem;
+}
+.help b {
+  color: var(--red-soft);
+  font-weight: 600;
+}
+/* Looks like a key you can press. */
+kbd {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  background: #111113;
+  color: var(--text);
+  font: 600 0.875rem/1.35 var(--head);
+  letter-spacing: 0.03em;
+  text-shadow: none;
+  text-transform: uppercase;
+}
+.mood {
+  grid-column: 1 / -1; /* the whole width, so a longer text doesn't move the planets */
+  color: var(--text);
+  font: 600 1.125rem/1.2 var(--head);
+  letter-spacing: 0.02em;
+}
 .honest {
-  margin-top: 0.25rem;
   color: var(--quiet);
   font-size: 0.8125rem;
 }

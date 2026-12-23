@@ -13,6 +13,7 @@ import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
+import { Help, Mood } from './Help';
 import { Labels } from './Labels';
 import { Lights } from './Lights';
 import { Meteors } from './Meteors';
@@ -22,7 +23,7 @@ import { goToProject, useExploreMode, useOnScreen, useProjectInView } from './pa
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
-import { isShot, MODIFIER, whenHeld } from './trigger';
+import { isShot, whenHeld } from './trigger';
 import { FIELD_OF_VIEW } from './view';
 
 /** The demo starts this long after the scene does. */
@@ -176,24 +177,11 @@ export default function Scene() {
       </div>
 
       <div className="controls">
-        <div>
-          <p>
-            {/* page.css shows the first one with a mouse, and the second one on a touch screen. */}
-            <span className="with-mouse">
-              Click a planet to read about it. {MODIFIER}+click shoots a meteor, and vicLab takes everything down with it.
-            </span>
-            <span className="with-finger">
-              Tap a planet to read about it. Hold it to shoot a meteor, and vicLab takes everything down with it.
-            </span>
-            {exploring && ' Drag a planet off its orbit, or throw it out of the picture.'}
-            {exploring && (
-              <span className="with-mouse"> By keyboard: Tab to its name, then the arrow keys, with Shift to throw.</span>
-            )}
-          </p>
-          <p className="honest">
-            A real reconcile loop, running in your browser. It isn't connected to my cluster.
-          </p>
-        </div>
+        <Help exploring={exploring} />
+        <Mood statuses={statuses} />
+        <p className="honest">
+          A real reconcile loop, running in your browser. It isn't connected to my cluster.
+        </p>
         <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
           {exploring ? 'Back to CV' : 'Explore'}
         </button>
