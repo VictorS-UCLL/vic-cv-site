@@ -165,6 +165,13 @@ h3 {
   margin-top: 0.35rem;
   color: var(--quiet);
 }
+.when {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+article .when + .summary {
+  margin-top: 0.35rem;
+}
 
 /* Cells with thin lines between them. The lines are the background showing through the gaps. */
 .skills {

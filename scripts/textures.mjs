@@ -1,5 +1,5 @@
 // Turns the original space images into the files in src/textures. Only needed again when one of
-// them has to change: node scripts/textures.mjs <folder with the originals>
+// them has to change: node scripts/textures.mjs <folder with the originals> [only these, by name]
 // Where the originals come from is in src/textures/CREDITS.md. sharp comes along with Astro.
 
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -140,6 +140,13 @@ async function moon() {
   await save('moon-slopes', slopes(heights, 0.5, 1_737_400, 2.6), WIDTH, HEIGHT, 55);
 }
 
+async function mercury() {
+  // A bit warmer and darker than the original. Mercury really is, and it keeps it apart from the
+  // Moon. It has no slopes: the craters in this photo already have their own shadows.
+  const ground = repaint(await pixels('mercury/mercury.jpg', 3), (r, g, b) => [r * 0.98, g * 0.87, b * 0.77]);
+  await save('mercury', ground, WIDTH, HEIGHT, 50);
+}
+
 /** Small round pictures for the page itself, so it looks right without the 3D scene as well. */
 async function icons() {
   const size = 112;
@@ -159,7 +166,7 @@ async function icons() {
     await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 86 }).toFile(`${to}/icon-${name}.webp`);
   };
   const [w, h] = [1024, 512];
-  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8]]) {
+  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['mercury', 40]]) {
     const map = await sharp(`${to}/${name}.avif`).resize(w, h).raw().toBuffer();
     await draw(name, (x, y, z, lit) => {
       const u = Math.floor(((Math.atan2(x, z) / (2 * Math.PI) + 0.5 + facing / 360 + 1) % 1) * w);
@@ -182,5 +189,7 @@ async function icons() {
   });
 }
 
-if (!process.argv.includes("--icons")) await Promise.all([sky(), earth(), mars(), moon()]);
+const all = { sky, earth, mars, moon, mercury };
+const wanted = process.argv.slice(3);
+await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

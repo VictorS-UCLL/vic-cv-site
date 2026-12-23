@@ -64,6 +64,7 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
             <article data-body={project.bodyId}>
               <img src={iconOf(project.bodyId)} alt="" width="56" height="56" />
               <h3>{project.name}</h3>
+              {project.when && <p class="when">{project.when}</p>}
               <p class="summary">{project.summary}</p>
               <p>{project.details}</p>
               {project.link && (
@@ -100,7 +101,7 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
       <footer>
         Photographs, all adapted: the Milky Way by{' '}
         <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a>, Earth and the Moon by{' '}
-        <a href="https://svs.gsfc.nasa.gov/4720">NASA</a>, Mars and the clouds by{' '}
+        <a href="https://svs.gsfc.nasa.gov/4720">NASA</a>, Mars, Mercury and the clouds by{' '}
         <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>. The first and last are{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       </footer>

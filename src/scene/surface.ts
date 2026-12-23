@@ -18,7 +18,8 @@ import type { TextureName, Textures } from './textures';
 export const HOT = '#FF6A2B';
 
 interface Look {
-  maps?: [ground: TextureName, extra: TextureName];
+  /** The photo, and what goes with it: slopes, or clouds and city lights. */
+  maps?: [ground: TextureName, extra?: TextureName];
   /** How far the axis leans over, in degrees. */
   tilt: number;
   /** The longitude that faces the camera at the start, in degrees east. */
@@ -54,6 +55,7 @@ const LOOKS: Record<SurfaceName, Look> = {
   },
   mars: { maps: ['mars', 'mars-slopes'], tilt: 25.2, facing: -62, day: 280, paint: relief(1.15) },
   moon: { maps: ['moon', 'moon-slopes'], tilt: 6.7, facing: -8, day: 420, paint: relief(1.9) },
+  mercury: { maps: ['mercury'], tilt: 0, facing: 40, day: 340, paint: 'diffuseColor.rgb = pow(groundHere * 1.5, vec3(1.3));' },
   star: {
     tilt: 7,
     facing: 0,
@@ -224,14 +226,14 @@ const insert = (shader: string, at: string, code: string) => shader.replace(`#in
 
 export function createSurface(spec: BodySpec, textures: Textures) {
   const look = LOOKS[spec.surface];
-  const map = (i: 0 | 1): Texture | null => (look.maps ? textures[look.maps[i]] : null);
+  const map = (name?: TextureName): Texture | null => (name ? textures[name] : null);
   // The shader reads these on every frame, so changing a value here changes the picture.
   const uniforms = {
     bodyRadius: { value: spec.radius },
     layerHeight: { value: (2 * spec.radius) / spec.layers },
     globe: { value: new Matrix3() },
-    groundMap: { value: map(0) },
-    extraMap: { value: map(1) },
+    groundMap: { value: map(look.maps?.[0]) },
+    extraMap: { value: map(look.maps?.[1]) },
     rockColour: { value: new Color(spec.colour) },
     hotColour: { value: new Color(HOT) },
     /** 1 while the planet is in pieces, so the cuts look broken. A print has straight ones. */

@@ -4,6 +4,8 @@ export interface Project {
   /** The body in src/data/system.ts that stands for this project. */
   bodyId: string;
   name: string;
+  /** Leave it out when the dates aren't known. */
+  when?: string;
   summary: string;
   details: string;
   link?: { text: string; url: string };
@@ -66,6 +68,14 @@ export const cv = {
       summary: "Semantic search over NASA's combustion research.",
       details:
         'I worked on the search page and on comparing embedding models with a labelled question set.',
+    },
+    {
+      bodyId: 'junior-workplace',
+      name: 'Junior Workplace',
+      when: 'Sep 2025 – Jan 2026',
+      summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
+      details:
+        'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
     },
   ] satisfies Project[] as Project[],
 };

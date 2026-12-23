@@ -11,6 +11,8 @@ import type { Region } from './CameraRig';
 const MARGIN = 70;
 /** Height of a name with its status under it, in pixels. */
 const LABEL_HEIGHT = 46;
+/** Height of the name alone. */
+const LINE_HEIGHT = 20;
 
 const point = new Vector3();
 const below = new Vector3();
@@ -32,7 +34,10 @@ export function Labels({ world, buttons, region }: Props) {
   useFrame(({ camera, size }) => {
     const { left, top, width, height } = region.current;
     below.set(0, -1, 0).applyQuaternion(camera.quaternion); // what is down on the screen
-    for (const spec of system) {
+    // The closest ones first. Where two names would run into each other, the other one makes way.
+    const toCamera = ({ id }: BodySpec) => camera.position.distanceTo(other.set(...world.actual.bodies[id].position));
+    const shown: { x: number; y: number; width: number }[] = [];
+    for (const spec of [...system].sort((a, b) => toCamera(a) - toCamera(b))) {
       const button = buttons.current[spec.id];
       if (!button) continue;
       point.set(...world.actual.bodies[spec.id].position).addScaledVector(below, spec.radius * 1.12);
@@ -44,8 +49,14 @@ export function Labels({ world, buttons, region }: Props) {
       const y = clamp(spotY, top, top + height - LABEL_HEIGHT);
       // Too far from its body, a name would seem to belong to something else.
       const isOutside = Math.hypot(x - spotX, y - spotY) > MARGIN / 2 || point.z > 1;
-      button.toggleAttribute('data-away', isCovered || isOutside);
-      button.toggleAttribute('data-lost', isLost(world, spec.id));
+      const isTaken = shown.some(
+        (name) => Math.abs(name.y - y) < LINE_HEIGHT && Math.abs(name.x - x) < (name.width + button.offsetWidth) / 2 - 12,
+      );
+      const lost = isLost(world, spec.id);
+      const isAway = isCovered || isOutside || isTaken;
+      button.toggleAttribute('data-away', isAway);
+      button.toggleAttribute('data-lost', lost);
+      if (!isAway && !lost) shown.push({ x, y, width: button.offsetWidth });
       button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
     }
   });

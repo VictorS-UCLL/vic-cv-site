@@ -119,7 +119,8 @@ for less motion, there is no demo, no camera flight, and the planets stand still
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
-- Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`
+- Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`.
+  A project in `cv.ts` points to its body with `bodyId`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`

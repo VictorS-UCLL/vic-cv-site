@@ -8,6 +8,8 @@ import { wantsLessMotion } from './motion';
 
 /** How far above the work the nozzle appears and disappears. */
 const LIFT = 1.1;
+/** Planets smaller than this get a smaller nozzle, or it would hide what it is printing. */
+const FULL_SIZE_FROM = 0.7;
 /** Turned a little, so you see both the fan and the cooler behind it. */
 const TURN = 0.62;
 const BLADES = [0, 1, 2, 3, 4, 5, 6];
@@ -37,7 +39,7 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
     group.current.visible = down > 0;
     if (down === 0) return;
     group.current.position.set(position[0] + x, position[1] + y + (1 - down) * LIFT, position[2] + z);
-    group.current.scale.setScalar(Math.max(down, 0.001));
+    group.current.scale.setScalar(Math.max(down, 0.001) * Math.min(spec.radius / FULL_SIZE_FROM, 1));
     if (!calm) fan.current.rotation.z += elapsed * FAN_SPEED;
     bead.current.visible = printer.lowered === 1 && printer.queue.length > 0;
   });

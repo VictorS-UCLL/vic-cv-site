@@ -2,7 +2,7 @@
 
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
-const names = ['sky', 'earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes'] as const;
+const names = ['sky', 'earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'mercury'] as const;
 export type TextureName = (typeof names)[number];
 export type Textures = Record<TextureName, Texture>;
 

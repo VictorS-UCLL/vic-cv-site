@@ -2,7 +2,7 @@
 // Nothing in the running scene may change it. To add a body, add an entry.
 
 /** What a body looks like from the outside. See src/scene/surface.ts. */
-export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon';
+export type SurfaceName = 'star' | 'earth' | 'mars' | 'moon' | 'mercury';
 
 export interface BodySpec {
   id: string;
@@ -44,7 +44,7 @@ export const system: BodySpec[] = [
     wedges: 26,
     surface: 'earth', // the project is about GPS tracking
     colour: '#6B6259',
-    orbit: { radius: 3.4, periodSeconds: 80, startAngle: 0.35 },
+    orbit: { radius: 4.9, periodSeconds: 95, startAngle: 0.35 },
   },
   {
     id: 'dotquest',
@@ -55,7 +55,7 @@ export const system: BodySpec[] = [
     wedges: 18,
     surface: 'mars',
     colour: '#7D3B2E',
-    orbit: { radius: 5.9, periodSeconds: 120, startAngle: 2.7 },
+    orbit: { radius: 7.4, periodSeconds: 140, startAngle: 2.7 },
   },
   {
     id: 'nasa-space-apps',
@@ -66,6 +66,17 @@ export const system: BodySpec[] = [
     wedges: 20,
     surface: 'moon', // the project is about fire safety on a Moon base
     colour: '#77757A',
-    orbit: { radius: 8.2, periodSeconds: 170, startAngle: 5.6 },
+    orbit: { radius: 9.65, periodSeconds: 190, startAngle: 5.6 },
+  },
+  {
+    id: 'junior-workplace',
+    name: 'Junior Workplace',
+    wave: 1,
+    radius: 0.5,
+    layers: 16,
+    wedges: 16,
+    surface: 'mercury', // the first planet, for my first real project
+    colour: '#6E6258',
+    orbit: { radius: 2.55, periodSeconds: 60, startAngle: 3.1 },
   },
 ];

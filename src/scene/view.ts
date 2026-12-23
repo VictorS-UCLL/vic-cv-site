@@ -14,9 +14,9 @@ export const FIELD_OF_VIEW = 40;
 /** Where the camera stands to see everything, and the point it looks at: a bit in front of the
     star, because the near side of the orbits takes up the most room. It looks down steeply, so
     planets behind each other stay apart on the screen. */
-const OVERVIEW: View = { from: [0, 12.2, 14.8], at: [0, 0, 2.6] };
+const OVERVIEW: View = { from: [0, 13.7, 17.1], at: [0, 0, 3.4] };
 /** Below this width-to-height ratio the orbits no longer fit, so the camera steps back. */
-const ORBITS_FIT_FROM = 1.4;
+const ORBITS_FIT_FROM = 1.44;
 /** The side a close-up is taken from. Lower than the overview, so you look at a planet's face. */
 const CLOSE_UP_FROM: Vec3 = unit([0, 8.8, 12.4]);
 
