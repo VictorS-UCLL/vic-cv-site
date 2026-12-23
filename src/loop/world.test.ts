@@ -40,11 +40,15 @@ function destroy(world: World, id = planet.id, fps = 60) {
 describe('smash and rebuild', () => {
   test('a meteor destroys the whole planet and the loop rebuilds it', () => {
     const world = createWorld(system);
+    const seen = [world.statuses[planet.id]];
     destroy(world);
-    runUntil(world, () => missing(world) === 0);
-    run(world, 1);
-    const statuses = world.log.filter((line) => line.bodyId === planet.id).map((line) => line.status);
-    expect(statuses.slice(-4)).toEqual(['OutOfSync', 'Progressing', 'Synced', 'Healthy']);
+    runUntil(world, () => {
+      const now = world.statuses[planet.id];
+      if (now !== seen.at(-1)) seen.push(now);
+      return now === 'Healthy';
+    });
+    expect(missing(world)).toBe(0);
+    expect(seen).toEqual(['Healthy', 'OutOfSync', 'Progressing', 'Synced', 'Healthy']);
   });
 
   test('a rebuild takes 10 to 14 seconds, counted from the burst', () => {
@@ -184,10 +188,7 @@ describe('when the star goes down', () => {
 
     runUntil(world, () => allMissing(world) === 0);
     run(world, 1);
-    for (const spec of system) {
-      const last = world.log.findLast((line) => line.bodyId === spec.id);
-      expect(last?.status).toBe('Healthy');
-    }
+    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
   });
 
   test('rebuilt planets are back on their orbits', () => {
@@ -212,15 +213,13 @@ describe('when the star goes down', () => {
   });
 });
 
-describe('the log', () => {
-  test('stays quiet when nothing happens, even after old lines have scrolled away', () => {
+describe('the statuses', () => {
+  test('are only replaced when one changes, so the page is not redrawn for nothing', () => {
     const world = createWorld(system);
-    for (let i = 0; i < 4; i++) {
-      destroy(world);
-      run(world, 16);
-    }
-    const before = world.log;
+    destroy(world);
+    run(world, 16);
+    const before = world.statuses;
     run(world, 3);
-    expect(world.log).toBe(before);
+    expect(world.statuses).toBe(before);
   });
 });

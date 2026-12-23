@@ -11,16 +11,16 @@ import { moveBodies } from './drift';
 import { moveMeteors } from './impact';
 import { pieceShapes, type PieceShape } from './pieces';
 import { runPrinter } from './printer';
-import { reconcile, TICK_SECONDS } from './reconcile';
+import { reconcile, TICK_SECONDS, type Statuses } from './reconcile';
 import { createActualState, type ActualState } from './state';
-import { updateLog, type LogLine } from './syncLog';
 
 export interface World {
   desired: BodySpec[];
   actual: ActualState;
   /** The pieces of each body. Worked out once, because they never change. */
   shapes: Record<string, PieceShape[]>;
-  log: LogLine[];
+  /** What the loop said about each body on its last tick. */
+  statuses: Statuses;
   hitPause: number;
   sinceLastTick: number;
 }
@@ -28,8 +28,8 @@ export interface World {
 export function createWorld(desired: BodySpec[]): World {
   const actual = createActualState(desired);
   const shapes = Object.fromEntries(desired.map((spec) => [spec.id, pieceShapes(spec)]));
-  const log = updateLog([], reconcile(desired, actual).reports, 0);
-  return { desired, actual, shapes, log, hitPause: 0, sinceLastTick: 0 };
+  const { statuses } = reconcile(desired, actual);
+  return { desired, actual, shapes, statuses, hitPause: 0, sinceLastTick: 0 };
 }
 
 /** Advances the world. Called once per frame with the seconds since the previous frame. */
@@ -61,7 +61,7 @@ export function step(world: World, elapsed: number): void {
 
 /** One turn of the loop: compare, hand out the work, report. */
 function tick(world: World): void {
-  const { actions, reports } = reconcile(world.desired, world.actual);
+  const { actions, statuses } = reconcile(world.desired, world.actual);
   for (const body of Object.values(world.actual.bodies)) {
     body.printer.queue = [];
     body.sentTo = null;
@@ -71,5 +71,6 @@ function tick(world: World): void {
     if (action.type === 'print') body.printer.queue.push(action.piece);
     else body.sentTo = action.to;
   }
-  world.log = updateLog(world.log, reports, world.actual.time);
+  // Stays the same object when nothing changed, so React can skip the re-render.
+  if (world.desired.some(({ id }) => statuses[id] !== world.statuses[id])) world.statuses = statuses;
 }

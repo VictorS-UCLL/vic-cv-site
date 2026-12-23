@@ -6,6 +6,8 @@ import type { World } from '../loop/world';
 
 /** Room to keep between a name and the edge, in pixels. */
 const MARGIN = 70;
+/** Height of a name with its status under it, in pixels. */
+const LABEL_HEIGHT = 46;
 
 const point = new Vector3();
 const below = new Vector3();
@@ -34,7 +36,7 @@ export function Labels({ world, buttons }: Props) {
       button.toggleAttribute('data-away', isCovered || isOutside);
 
       const x = clamp(((point.x + 1) / 2) * size.width, MARGIN, size.width - MARGIN);
-      const y = clamp(((1 - point.y) / 2) * size.height, 0, size.height - 32);
+      const y = clamp(((1 - point.y) / 2) * size.height, 0, size.height - LABEL_HEIGHT);
       button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
     }
   });

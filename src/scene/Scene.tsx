@@ -4,7 +4,7 @@ import { NeutralToneMapping } from 'three';
 import { system, type BodySpec } from '../data/system';
 import { holdBody, releaseBody } from '../loop/drift';
 import { launchMeteor } from '../loop/impact';
-import type { LogLine } from '../loop/syncLog';
+import type { Statuses } from '../loop/reconcile';
 import { add, subtract, type Vec3 } from '../loop/vec';
 import { createWorld, step, type World } from '../loop/world';
 import { aimMeteor, randomSpot } from './aim';
@@ -35,9 +35,9 @@ const PUSHES: Record<string, Vec3> = {
 export default function Scene() {
   const [calm] = useState(wantsLessMotion);
   // The world lives outside React's state on purpose. It changes on every frame, and React
-  // should not re-render for that. Only the log is React state, because it is text on the page.
+  // should not re-render for that. Only the statuses are React state, because they are text on the page.
   const [world] = useState(() => createWorld(calm ? system.map(standStill) : system));
-  const [log, setLog] = useState(world.log);
+  const [statuses, setStatuses] = useState(world.statuses);
 
   const stage = useRef<HTMLDivElement>(null);
   const names = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -76,7 +76,7 @@ export default function Scene() {
           resize={{ scroll: false, debounce: 0 }}
           aria-hidden
         >
-          <Simulation world={world} onLog={setLog} />
+          <Simulation world={world} onChange={setStatuses} />
           <CameraRig world={world} lookAt={exploring ? null : project} viewer={viewer} />
           <Lights world={world} />
           <Backdrop />
@@ -104,13 +104,16 @@ export default function Scene() {
             ref={(button) => void (names.current[spec.id] = button)}
             className="name"
             type="button"
-            aria-label={spec.orbit ? `Smash ${spec.name}` : `Take down ${spec.name}`}
+            aria-label={`${spec.orbit ? 'Smash' : 'Take down'} ${spec.name}, now ${statuses[spec.id]}`}
             onClick={() => hitSomewhere(spec)}
             onKeyDown={(event) => push(event, spec)}
             onKeyUp={() => releaseBody(world, spec.id)}
             onBlur={() => releaseBody(world, spec.id)}
           >
             {spec.name}
+            <span className="status" data-status={statuses[spec.id]}>
+              {statuses[spec.id]}
+            </span>
           </button>
         ))}
       </div>
@@ -126,16 +129,6 @@ export default function Scene() {
             {exploring ? 'Back to CV' : 'Explore'}
           </button>
         </div>
-        <ol className="log" aria-label="Sync log">
-          {log.map((line) => (
-            <li key={line.id}>
-              <span className="time">{line.time.toFixed(1)}</span>
-              <span>{line.status}</span>
-              <span className="where">{line.bodyId}</span>
-              <span>{line.text}</span>
-            </li>
-          ))}
-        </ol>
         <p className="honest">
           A real reconcile loop, running in your browser. It isn't connected to my cluster.
         </p>
@@ -149,13 +142,13 @@ const standStill = (spec: BodySpec): BodySpec =>
   spec.orbit ? { ...spec, orbit: { ...spec.orbit, periodSeconds: Infinity } } : spec;
 
 /** Moves the world forward once per frame, and plays the demo once. */
-function Simulation({ world, onLog }: { world: World; onLog: (log: LogLine[]) => void }) {
+function Simulation({ world, onChange }: { world: World; onChange: (statuses: Statuses) => void }) {
   const [calm] = useState(wantsLessMotion);
   const demoIsOver = useRef(calm); // no demo with reduced motion
 
   useFrame((_, elapsed) => {
     step(world, elapsed);
-    onLog(world.log); // the same array when nothing changed, and then React does nothing
+    onChange(world.statuses); // the same object when nothing changed, and then React does nothing
 
     const { time, meteors, shock } = world.actual;
     if (meteors.length > 0 || shock.at > 0) demoIsOver.current = true; // you were faster

@@ -1,4 +1,4 @@
-/* One sans for everything, one mono for the sync log only. B612 was drawn for cockpit displays. */
+/* One sans for everything. B612 was drawn for cockpit displays. */
 @font-face {
   font-family: B612;
   src: url('../fonts/b612-latin-400-normal.woff2') format('woff2');
@@ -9,11 +9,6 @@
   font-family: B612;
   src: url('../fonts/b612-latin-700-normal.woff2') format('woff2');
   font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'B612 Mono';
-  src: url('../fonts/b612-mono-latin-400-normal.woff2') format('woff2');
   font-display: swap;
 }
 
@@ -165,7 +160,7 @@ h3::before {
 .has-scene .stage-slot {
   display: block;
   order: -1;
-  height: 27rem;
+  height: 24rem;
 }
 .stage {
   position: relative;
@@ -215,6 +210,24 @@ h3::before {
   pointer-events: none;
 }
 
+/* What the loop says about this body, in Argo CD's words. Once all is well it leaves again. */
+.status {
+  display: block;
+  color: var(--quiet);
+}
+.status[data-status='Healthy'] {
+  animation: leave 0.6s 3s forwards;
+}
+.name:hover .status,
+.name:focus-visible .status {
+  animation: none;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
 .panel {
   padding: 0.75rem var(--edge) 0;
   font-size: 0.875rem;
@@ -243,37 +256,8 @@ h3::before {
   border-color: var(--text);
 }
 
-.log {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end; /* the newest line stays in view, older ones slide out at the top */
-  height: 6.4em;
-  margin: 0.75rem 0;
-  padding: 0;
-  overflow: hidden;
-  font: 0.6875rem/1.6 'B612 Mono', ui-monospace, monospace;
-  list-style: none;
-}
-.log li {
-  display: grid;
-  flex: none;
-  grid-template-columns: 8.5em 1fr;
-  white-space: nowrap;
-}
-.log li > :last-child {
-  grid-column: 1 / -1; /* on a small screen the numbers get a line of their own */
-}
-.log span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.log .time {
-  display: none;
-}
-.log .where {
-  color: var(--quiet);
-}
 .honest {
+  margin-top: 0.4rem;
   color: var(--quiet);
   font-size: 0.8125rem;
 }
@@ -303,24 +287,6 @@ h3::before {
   }
   .panel {
     padding-inline: 1.5rem 2.5rem;
-  }
-  .log {
-    height: 9.6em;
-    font-size: 0.75rem;
-  }
-}
-
-/* Wide enough for a log with everything on one line. */
-@media (min-width: 78rem) {
-  .log li {
-    grid-template-columns: 5em 9em 12em 1fr;
-  }
-  .log li > :last-child {
-    grid-column: auto;
-  }
-  .log .time {
-    display: inline;
-    color: var(--quiet);
   }
 }
 

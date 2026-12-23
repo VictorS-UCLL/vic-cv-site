@@ -11,8 +11,6 @@ const planet = planets[0];
 
 const offOrbit = (world: World, spec = planet) =>
   distance(world.actual.bodies[spec.id].position, orbitPosition(spec, world.actual.time));
-const statuses = (world: World, id = planet.id) =>
-  world.log.filter((line) => line.bodyId === id).map((line) => line.status);
 
 function run(world: World, seconds: number, each = () => {}) {
   for (let i = 0; i < seconds * 60; i++) {
@@ -37,17 +35,20 @@ describe('dragging a planet', () => {
     holdBody(world, planet.id, [6, 0, 3]);
     run(world, 2);
     expect(world.actual.bodies[planet.id].position).toEqual([6, 0, 3]);
-    expect(statuses(world).at(-1)).toBe('OutOfSync');
+    expect(world.statuses[planet.id]).toBe('OutOfSync');
   });
 
   test('when you let go, the loop brings it back to its orbit', () => {
     const world = createWorld(system);
+    const seen = new Set<string>();
+    const watch = () => seen.add(world.statuses[planet.id]);
     holdBody(world, planet.id, [6, 0, 3]);
-    run(world, 0.5);
+    run(world, 0.5, watch);
     releaseBody(world, planet.id);
-    run(world, 6);
+    run(world, 6, watch);
     expect(offOrbit(world)).toBeLessThan(0.01);
-    expect(statuses(world)).toEqual(['Healthy', 'OutOfSync', 'Progressing', 'Healthy']);
+    expect([...seen]).toEqual(['Healthy', 'OutOfSync', 'Progressing']);
+    expect(world.statuses[planet.id]).toBe('Healthy');
   });
 
   test.each(planets.map((spec) => [spec.name, spec] as const))(

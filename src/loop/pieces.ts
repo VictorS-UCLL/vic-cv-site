@@ -21,7 +21,6 @@ export interface PieceShape {
 }
 
 export const pieceCount = (spec: BodySpec) => spec.layers * spec.wedges * RINGS;
-export const layerOf = (spec: BodySpec, piece: number) => Math.floor(piece / (spec.wedges * RINGS));
 
 /**
  * All pieces of a body, numbered from the bottom layer up and around each layer.

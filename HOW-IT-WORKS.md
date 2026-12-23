@@ -25,7 +25,7 @@ that pieces are missing. So a second smash halfway through a repair needs no spe
 tick. The nozzle comes down, travels to the first piece, lays it, and goes on to the next. If the
 list changes, it goes to whatever is first on the new one.
 
-The log uses Argo CD's words, simplified to one status per body: `OutOfSync` (something is wrong and
+Under each planet you see its status, in Argo CD's words: `OutOfSync` (something is wrong and
 not being fixed yet) → `Progressing` (being fixed) → `Synced` (all in place, last pieces still hot) →
 `Healthy`.
 
@@ -92,9 +92,9 @@ are three points of contact:
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
 | class `exploring` on `<html>` | Explore mode. CSS stretches the scene over the window. The page under it never moves, so you come back to the same spot |
 
-The other way round, the scene only gives the page text: the log and the names, which are real
-buttons. React re-renders when that text changes, never per frame. If someone's system asks for less
-motion, there is no demo, no camera flight, and the planets stand still. Smashing still works.
+The other way round, the scene only gives the page text: the names, which are real buttons, and the
+status under them. React re-renders when that text changes, never per frame. If someone's system asks
+for less motion, there is no demo, no camera flight, and the planets stand still. Smashing still works.
 
 ## Where to change things
 
