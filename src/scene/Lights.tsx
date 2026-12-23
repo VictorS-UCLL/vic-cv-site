@@ -15,14 +15,23 @@ import { system } from '../data/system';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
+import { Judge, STEPS } from './quality';
 import { SUN } from './sun';
 
+interface Props {
+  world: World;
+  /** The graphics card is done preparing. */
+  onReady: () => void;
+  /** The picture has to get this sharp from now on, to keep up. */
+  onSharpness: (sharpness: number) => void;
+}
+
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
-export function Lights({ world, onReady }: { world: World; onReady: () => void }) {
+export function Lights({ world, onReady, onSharpness }: Props) {
   return (
     <>
       <Studio onReady={onReady} />
-      <MainLight world={world} />
+      <MainLight world={world} onSharpness={onSharpness} />
       <StarLight world={world} />
     </>
   );
@@ -30,28 +39,24 @@ export function Lights({ world, onReady }: { world: World; onReady: () => void }
 
 /** Shadows are redrawn this often while the planets only drift along. */
 const CALM_SHADOW_SECONDS = 0.12;
-/** A computer that needs longer than this for a frame gets no shadows and fewer pixels. */
-const SLOW_FRAME_SECONDS = 0.045;
 
 /**
- * The main light, and the only one with shadows: they mean drawing the whole scene once more.
- * So it does that on every frame only while something is flying or being printed, and it gives
- * up on shadows altogether when the computer turns out to be too slow for them.
+ * The main light, and the only one with shadows: they mean drawing the whole scene once more. So it
+ * only does that on every frame while something is flying or being printed. It also watches how long
+ * the frames take, and makes the picture simpler when the computer can't keep up. See quality.ts.
  */
-function MainLight({ world }: { world: World }) {
-  const setDpr = useThree((state) => state.setDpr);
+function MainLight({ world, onSharpness }: Pick<Props, 'world' | 'onSharpness'>) {
   const light = useRef<DirectionalLight>(null);
   const lastDrawn = useRef(0);
-  const frame = useRef(1 / 60); // how long a frame takes, averaged over the last second or so
+  const [judge] = useState(() => new Judge(devicePixelRatio));
 
   useFrame((_, elapsed) => {
     if (!light.current) return;
-    // Longer gaps than this are not slowness: the tab was hidden or the scene out of view.
-    if (elapsed < 0.2) frame.current += (elapsed - frame.current) * 0.03;
-    if (frame.current > SLOW_FRAME_SECONDS && light.current.castShadow) {
-      light.current.castShadow = false;
-      setDpr(1);
-    }
+    const { shadow } = light.current;
+    if (judge.watch(elapsed)) onSharpness(STEPS[judge.step].sharpness);
+    const { shadows } = STEPS[judge.step];
+    // Switching them off for real would mean preparing every material again.
+    shadow.intensity = shadows ? 1 : 0;
 
     const { time, meteors } = world.actual;
     const isBusy =
@@ -60,9 +65,9 @@ function MainLight({ world }: { world: World }) {
         // Work on an unfinished planet never stops, so that doesn't count.
         ({ debris, held, printer, placedAt }) => debris.length > 0 || held || (printer.lowered > 0 && placedAt.includes(null)),
       );
-    light.current.shadow.autoUpdate = false;
-    if (isBusy || time - lastDrawn.current > CALM_SHADOW_SECONDS) {
-      light.current.shadow.needsUpdate = true;
+    shadow.autoUpdate = false;
+    if (shadows && (isBusy || time - lastDrawn.current > CALM_SHADOW_SECONDS)) {
+      shadow.needsUpdate = true;
       lastDrawn.current = time;
     }
   });

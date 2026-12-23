@@ -139,6 +139,9 @@ without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. Then the gr
 prepare. It does that in the background (`Studio` in `Lights.tsx`), and the scene stays hidden until it is
 done.
 
+`quality.ts` keeps an eye on how long the frames take. When a computer can't keep up, it draws fewer
+pixels, step by step, and in the end no shadows. If a step doesn't help, it takes it back.
+
 On a first visit you see a loading screen in the meantime (`Loader.astro`): vicLab is printed, and flies to
 its place. It shows the real progress, never takes longer than 6 seconds, and you can skip it. Without
 JavaScript or 3D it is never there. There are five points of contact:

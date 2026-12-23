@@ -21,6 +21,7 @@ import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
 import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { STEPS } from './quality';
 import { Rings } from './Rings';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
@@ -58,6 +59,7 @@ export default function Scene() {
   const isReady = useCallback(() => setReady(true), []);
   const project = useProjectInView();
   const [exploring, setExploring] = useExploreMode();
+  const [sharpness, setSharpness] = useState(STEPS[0].sharpness);
   /** True when a name was held down by a finger. That can still end in a click. */
   const wasHeld = useRef(false);
 
@@ -111,7 +113,8 @@ export default function Scene() {
         <Canvas
           frameloop={onScreen && ready ? 'always' : 'never'}
           shadows="percentage"
-          dpr={[1, 2]}
+          // Pixels drawn for every pixel of the page: what the screen has, but at most `sharpness`.
+          dpr={[Math.min(sharpness, 1), sharpness]}
           // `manual`: CameraRig decides which part of the picture the planets go in.
           camera={{ fov: FIELD_OF_VIEW, manual: true }}
           // Rolls off bright spots like a camera does, and leaves the other colours alone.
@@ -122,7 +125,7 @@ export default function Scene() {
           <Simulation world={world} onChange={setStatuses} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
           <Focus world={world} lookAt={lookAt} faded={faded} />
-          <Lights world={world} onReady={isReady} />
+          <Lights world={world} onReady={isReady} onSharpness={setSharpness} />
           <Sky world={world} sky={textures.sky} faded={faded} />
           <Corona world={world} calm={calm} />
           {system.map((spec) => (
