@@ -28,6 +28,19 @@ list changes, it goes to whatever is first on the new one.
 The log uses Argo CD's words, simplified to one status per body: `OutOfSync` (pieces missing,
 not printing) → `Progressing` (printing) → `Synced` (all in place, last ones hot) → `Healthy`.
 
+## When a meteor hits a planet
+
+`impact.ts` does this in two steps, and nothing is left standing:
+
+1. **The tunnel.** The meteor flies in a straight line and goes in exactly where you clicked. Every
+   piece within reach of that line breaks off. Through the middle that is a long tunnel, near the
+   edge only a short cut through the side.
+2. **The burst.** Once the meteor is out on the other side, all remaining pieces come loose.
+
+There is no physics engine, only four rules: chunks are pushed away from the tunnel and hardest near
+the impact, small chunks fly faster than big ones, the cloud drifts along the path of the meteor,
+and a hit off the centre makes the cloud spin.
+
 ## When the star goes down
 
 Hit the star and it explodes, leaves a black hole, and every planet is swallowed. All of that is
@@ -50,8 +63,8 @@ system.ts ──► reconcile() ──► print actions ──► printer ──
 ```
 
 - `world.ts` advances the actual state every frame and runs the loop on its fixed tick, so a
-  repair takes as long at 30 fps as at 144. `debris.ts`, `blackHole.ts` and `printer.ts` are its
-  helpers.
+  repair takes as long at 30 fps as at 144. `impact.ts`, `debris.ts`, `blackHole.ts` and
+  `printer.ts` are its helpers.
 - `src/scene/` reads the actual state and draws it. It decides nothing.
 - `src/loop/` does not import Three.js or React. The tests run without a browser.
 
@@ -61,18 +74,19 @@ Each layer is cut into wedges and rings. Pieces of the same ring share one shape
 card draws hundreds of them in one go (instancing). A missing piece is drawn with size zero.
 
 When something breaks, `fracture()` picks random pieces as seeds and every other broken piece
-sticks to the nearest seed. Each group flies off as one lump. Near the impact there are more
-seeds, so you get crumbs there and big lumps further away.
+sticks to the nearest seed. Each group flies off as one lump. Near the tunnel there are more
+seeds, so you get crumbs there and big lumps further away. Pieces deep inside are drawn darker,
+like the infill of a real print.
 
 ## The page and the scene
 
 For now `src/pages/index.astro` is a bare test page that loads the scene as one React component.
-A click on a body or a button calls `launchMeteor()`. The log comes back as ordinary text. React
+A click on a body or a button calls `launchMeteor()`, and `aim.ts` picks the angle. The log comes back as ordinary text. React
 re-renders only when the log changes, never per frame.
 
 ## Where to change things
 
 - Add or resize a body: `src/data/system.ts`
-- How a smash feels: the constants at the top of `world.ts` and `debris.ts`
+- How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
 - How fast repairs go: the constants at the top of `printer.ts`
