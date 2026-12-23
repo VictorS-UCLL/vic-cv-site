@@ -23,7 +23,7 @@ export interface Chunk {
   size: number;
 }
 
-export interface Printer {
+interface Printer {
   /** What the loop asked for, in printing order. Replaced on every tick. */
   queue: number[];
   /** How much of the first piece in the queue is done, from 0 to 1. */

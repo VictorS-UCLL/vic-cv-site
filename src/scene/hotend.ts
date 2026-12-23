@@ -1,5 +1,5 @@
 // The parts of the nozzle, made the way the real ones are: turned on a lathe, or cut out of a
-// plate. Nozzle.tsx puts them together. All four nozzles share these shapes and materials.
+// plate. Nozzle.tsx puts them together. All nozzles share these shapes and materials.
 //
 // Sizes follow a common hotend (the hot part of a 3D printer). Everything is measured from the
 // tip, upwards. One unit here is about 70 mm there.

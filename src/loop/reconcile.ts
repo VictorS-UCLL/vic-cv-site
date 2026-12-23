@@ -29,22 +29,22 @@ const CLOSE_ENOUGH = 0.01;
 //   Progressing  pieces are being printed, or it is on its way back
 //   Synced       every piece is in place, the last ones are still hot
 //   Healthy      every piece is in place and cold
-export type Status = 'OutOfSync' | 'Progressing' | 'Synced' | 'Healthy';
+type Status = 'OutOfSync' | 'Progressing' | 'Synced' | 'Healthy';
 
-export interface PrintAction {
+interface PrintAction {
   type: 'print';
   bodyId: string;
   piece: number;
 }
 
-export interface MoveAction {
+interface MoveAction {
   type: 'move';
   bodyId: string;
   /** Where it should be. */
   to: Vec3;
 }
 
-export type Action = PrintAction | MoveAction;
+type Action = PrintAction | MoveAction;
 
 /** The status of every body, by id. */
 export type Statuses = Record<string, Status>;

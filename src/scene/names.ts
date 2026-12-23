@@ -18,7 +18,7 @@ export interface Disc {
   radius: number;
 }
 
-export interface Rules {
+interface Rules {
   /** How far each name was moved aside until now, or null when it was hidden. */
   before: (id: string) => number | null;
   /** How much space a name wants around it. */
