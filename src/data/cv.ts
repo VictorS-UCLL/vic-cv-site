@@ -30,6 +30,7 @@ export const cv = {
   education: {
     degree: 'Applied Computer Science',
     school: 'UC Leuven-Limburg',
+    url: 'https://www.ucll.be/en/bachelor/acs',
     when: 'Graduating October 2027',
   },
   also: 'I run small-scale 3D printing projects, from product design to finished object.',
@@ -38,7 +39,7 @@ export const cv = {
     {
       bodyId: 'viclab',
       name: 'vicLab',
-      summary: 'My Kubernetes homelab on one older gaming laptop.',
+      summary: 'My Kubernetes homelab.',
       details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD.',
       story: [
         "An older HP Pavilion gaming laptop that runs Kubernetes on bare-metal Talos Linux, managed entirely from one Git repository. If it's not in Git, it doesn't exist: if the laptop dies, I reinstall Talos, run one script, and Argo CD rebuilds the rest.",
@@ -70,7 +71,6 @@ export const cv = {
           'No more dropped requests when the app restarts under load: 5 of 153 before, 0 of 328 after',
           'Repository rules that are kept as code',
         ],
-        'These numbers come from a local test cluster, not from real users.',
       ],
     },
     {
@@ -148,7 +148,6 @@ export const cv = {
           'Compared two small language models that run in the browser. Matching by meaning alone, the new one put the right investigation first for 14 of the 20 questions kept apart, the old one for 9',
           "Checked the AI-written texts against NASA's records, and marked which drawings were made with AI",
         ],
-        'We built it with AI assistance, also for the test questions, and the site says so openly.',
       ],
       links: [
         { text: 'Flame in Freefall (live site)', url: 'https://lamaaboukhalilucll.github.io/Data-Beyond-Space/#/' },

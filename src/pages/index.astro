@@ -139,7 +139,7 @@ const iconOf = (bodyId: string) => {
         <h2>Education</h2>
         <div class="panel">
           <h3>{cv.education.degree}</h3>
-          <p>{cv.education.school}</p>
+          <p><a href={cv.education.url}>{cv.education.school}</a></p>
           <p class="summary">{cv.education.when}</p>
         </div>
       </section>
