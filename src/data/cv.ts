@@ -68,6 +68,7 @@ export const cv = {
       summary: "Semantic search over NASA's combustion research.",
       details:
         'I worked on the search page and on comparing embedding models with a labelled question set.',
+      link: { text: 'Flame in Freefall (live site)', url: 'https://lamaaboukhalilucll.github.io/Data-Beyond-Space/#/' },
     },
     {
       bodyId: 'junior-workplace',
