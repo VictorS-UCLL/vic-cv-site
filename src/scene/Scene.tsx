@@ -26,9 +26,6 @@ import { distanceOutOfSight } from './throwing';
 import { isShot, whenHeld } from './trigger';
 import { FIELD_OF_VIEW } from './view';
 
-/** The demo starts this long after the scene does. */
-const DEMO_AFTER_SECONDS = 4;
-
 /** What the arrow keys do in Explore mode: which way each one pushes a planet. */
 const PUSHES: Record<string, Vec3> = {
   ArrowLeft: [-0.25, 0, 0],
@@ -194,22 +191,11 @@ export default function Scene() {
 const standStill = (spec: BodySpec): BodySpec =>
   spec.orbit ? { ...spec, orbit: { ...spec.orbit, periodSeconds: Infinity } } : spec;
 
-/** Moves the world forward once per frame, and plays the demo once. */
+/** Moves the world forward once per frame. */
 function Simulation({ world, onChange }: { world: World; onChange: (statuses: Statuses) => void }) {
-  const [calm] = useState(wantsLessMotion);
-  const demoIsOver = useRef(calm); // no demo with reduced motion
-
   useFrame((_, elapsed) => {
     step(world, elapsed);
     onChange(world.statuses); // the same object when nothing changed, and then React does nothing
-
-    const { time, meteors, shock } = world.actual;
-    if (meteors.length > 0 || shock.at > 0) demoIsOver.current = true; // you were faster
-    if (!demoIsOver.current && time > DEMO_AFTER_SECONDS) {
-      const planet = system.find((spec) => spec.orbit !== null)!;
-      const spot: Vec3 = [0.35 * planet.radius, 0.6 * planet.radius, 0.72 * planet.radius];
-      launchMeteor(world, planet.id, spot, [-0.5, -0.5, -0.8]);
-    }
   }, -1); // -1 runs this before the components that draw
   return null;
 }

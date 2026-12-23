@@ -114,7 +114,7 @@ without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. There are t
 
 The other way round, the scene only gives the page text: the names, which are real buttons, and the
 status under them. React re-renders when that text changes, never per frame. If someone's system asks
-for less motion, there is no demo, no camera flight, and the planets stand still. Smashing still works.
+for less motion, there is no camera flight, and the planets stand still. Smashing still works.
 
 ## Where to change things
 
