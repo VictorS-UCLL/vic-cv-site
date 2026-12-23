@@ -76,10 +76,10 @@ function MainLight({ world }: { world: World }) {
       color="#FFFAF4"
       castShadow
       shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-8}
-      shadow-camera-right={8}
-      shadow-camera-top={8}
-      shadow-camera-bottom={-8}
+      shadow-camera-left={-9.5}
+      shadow-camera-right={9.5}
+      shadow-camera-top={9.5}
+      shadow-camera-bottom={-9.5}
       shadow-camera-near={1}
       shadow-camera-far={26}
       shadow-radius={3}
@@ -146,7 +146,7 @@ function StarLight({ world }: { world: World }) {
 
     // One flash that lights the planets from the inside out. Skipped with reduced motion.
     const flash = calm || !blackHole ? 0 : 160 * Math.exp(-blackHole.age * 5);
-    light.current.intensity = 15 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
+    light.current.intensity = 24 * complete + 30 * (supernova?.progress ?? 0) ** 2 + flash;
   });
   // It gets weaker with distance, as real light does.
   return <pointLight ref={light} color="#FF8468" decay={2} />;

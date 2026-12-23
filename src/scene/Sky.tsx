@@ -18,7 +18,7 @@ import type { World } from '../loop/world';
 
 // How the photo of the sky is held up behind the planets. The camera always looks down at them,
 // so the bright middle of the Milky Way hangs below the horizon, and leans over.
-const MIDDLE = direction(16, -24);
+const MIDDLE = direction(16, -30);
 const LEAN = (-32 * Math.PI) / 180;
 const RIGHT = new Vector3().crossVectors(MIDDLE, new Vector3(0, 1, 0)).normalize().applyAxisAngle(MIDDLE, LEAN);
 const UP = new Vector3().crossVectors(RIGHT, MIDDLE);

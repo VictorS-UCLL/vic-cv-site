@@ -44,7 +44,7 @@ export const system: BodySpec[] = [
     wedges: 26,
     surface: 'earth', // the project is about GPS tracking
     colour: '#6B6259',
-    orbit: { radius: 2.8, periodSeconds: 80, startAngle: 0.9 },
+    orbit: { radius: 3.4, periodSeconds: 80, startAngle: 0.35 },
   },
   {
     id: 'dotquest',
@@ -55,7 +55,7 @@ export const system: BodySpec[] = [
     wedges: 18,
     surface: 'mars',
     colour: '#7D3B2E',
-    orbit: { radius: 4.4, periodSeconds: 120, startAngle: 2.7 },
+    orbit: { radius: 5.9, periodSeconds: 120, startAngle: 2.7 },
   },
   {
     id: 'nasa-space-apps',
@@ -66,6 +66,6 @@ export const system: BodySpec[] = [
     wedges: 20,
     surface: 'moon', // the project is about fire safety on a Moon base
     colour: '#77757A',
-    orbit: { radius: 5.8, periodSeconds: 170, startAngle: 5.6 },
+    orbit: { radius: 8.2, periodSeconds: 170, startAngle: 5.6 },
   },
 ];
