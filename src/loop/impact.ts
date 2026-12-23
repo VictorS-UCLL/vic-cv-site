@@ -86,7 +86,7 @@ function pierce(world: World, spec: BodySpec, meteor: Meteor): void {
   });
 
   breakOff(body, shapes, inTheWay, {
-    chunkSize: 1, // right in its path everything is crushed to crumbs
+    chunkSize: 3, // right in its path everything is crushed to crumbs
     velocityOf: (centre) => {
       const depth = dot(subtract(centre, meteor.spot), meteor.heading);
       const outwards = unit(subtract(centre, pointOnPath(meteor, depth)));
@@ -117,7 +117,7 @@ function burst(world: World, spec: BodySpec, meteor: Meteor): void {
   const drift = add(scale(meteor.heading, PUSH_SPEED), orbiting); // rule 3
 
   breakOff(body, world.shapes[spec.id], remaining, {
-    chunkSize: 10,
+    chunkSize: 14,
     damageDistance: (centre) => distance(centre, nearestInTunnel(centre)),
     velocityOf: (centre, pieces) => {
       const away = subtract(centre, nearestInTunnel(centre));

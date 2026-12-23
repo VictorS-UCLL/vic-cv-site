@@ -34,7 +34,7 @@ function explode(world: World): void {
   for (const spec of world.desired.filter((candidate) => candidate.orbit === null)) {
     const body = actual.bodies[spec.id];
     breakOff(body, world.shapes[spec.id], piecesInPlace(body), {
-      chunkSize: 7,
+      chunkSize: 11,
       velocityOf: (centre) => scale(unit(centre), 4 + Math.random() * 7),
     });
   }
@@ -76,7 +76,7 @@ function tearApart(world: World, spec: BodySpec): void {
     (piece) => length(add(body.position, shapes[piece].centre)) < TEAR_DISTANCE,
   );
   breakOff(body, shapes, torn, {
-    chunkSize: 7,
+    chunkSize: 11,
     velocityOf: (centre) => {
       const [x, , z] = unit(add(body.position, centre));
       return [-z * 4, (Math.random() - 0.5) * 2, x * 4]; // sideways, so it joins the swirl
