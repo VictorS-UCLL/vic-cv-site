@@ -1,0 +1,378 @@
+/* One sans for everything, one mono for the sync log only. B612 was drawn for cockpit displays. */
+@font-face {
+  font-family: B612;
+  src: url('../fonts/b612-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: B612;
+  src: url('../fonts/b612-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'B612 Mono';
+  src: url('../fonts/b612-mono-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* The hot orange of the printer is not here on purpose. It means "being printed right now". */
+:root {
+  color-scheme: dark;
+  --background: #0f1417;
+  --text: #e6e8e3;
+  --quiet: #a4aca9;
+  --line: #2b3439;
+  --edge: clamp(1.25rem, 5vw, 6rem);
+  --cv-width: clamp(24rem, 36vw, 36rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--background);
+  /* Keeps room for the scrollbar, so nothing shifts when Explore mode hides it. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--text);
+  font: 1rem/1.65 B612, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: #6d787a;
+  text-underline-offset: 0.25em;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* ---------- The CV ---------- */
+
+main {
+  width: 100%;
+  max-width: calc(42rem + 2 * var(--edge));
+  margin-inline: auto;
+  padding: clamp(2.5rem, 9vh, 6rem) var(--edge);
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.line {
+  max-width: 30ch;
+  margin-top: 1.1rem;
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+.links {
+  display: grid;
+  justify-content: start;
+  gap: 0.35rem;
+  margin-top: 1.75rem;
+}
+
+section {
+  margin-top: 4.5rem;
+}
+h2 {
+  margin-bottom: 1.25rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+article + article {
+  margin-top: 4rem;
+}
+article p + p {
+  margin-top: 0.85rem;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+/* A small printed disc in the filament colour of the body that stands for this project. */
+h3::before {
+  content: '';
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / 0) 0 2px, rgb(0 0 0 / 0.38) 2px 3px),
+    var(--filament);
+}
+.summary {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+.skills {
+  columns: 2;
+  column-gap: 2rem;
+}
+
+/* ---------- The scene ---------- */
+
+/* Without WebGL or JavaScript there is no scene, and no gap where it would have been. */
+.stage-slot {
+  display: none;
+}
+
+/* Small screens: a short scene above the CV. In the HTML it comes second, so that a screen
+   reader and the Tab key get to the CV first. */
+.has-scene .stage-slot {
+  display: block;
+  order: -1;
+  height: 27rem;
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--background);
+}
+.view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+/* Three.js switches off touch scrolling on its canvas. This gives it back. */
+.view canvas {
+  touch-action: pan-y !important;
+}
+
+/* The names float under their bodies. The scene moves them, see Labels.tsx. */
+.name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 0 4px var(--background), 0 0 10px var(--background);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.name:focus-visible {
+  outline-offset: -2px;
+}
+/* A body out of view hides its name, unless the keyboard is on it. */
+.name[data-away]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel {
+  padding: 0.75rem var(--edge) 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.controls p {
+  color: var(--quiet);
+}
+.explore {
+  flex: none;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid #56636a;
+  border-radius: 3px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.explore:hover {
+  border-color: var(--text);
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* the newest line stays in view, older ones slide out at the top */
+  height: 6.4em;
+  margin: 0.75rem 0;
+  padding: 0;
+  overflow: hidden;
+  font: 0.6875rem/1.6 'B612 Mono', ui-monospace, monospace;
+  list-style: none;
+}
+.log li {
+  display: grid;
+  flex: none;
+  grid-template-columns: 8.5em 1fr;
+  white-space: nowrap;
+}
+.log li > :last-child {
+  grid-column: 1 / -1; /* on a small screen the numbers get a line of their own */
+}
+.log span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log .time {
+  display: none;
+}
+.log .where {
+  color: var(--quiet);
+}
+.honest {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+/* Wide screens: the scene stays put while the CV scrolls next to it. */
+@media (min-width: 60rem) {
+  .has-scene main {
+    width: calc(var(--cv-width) + var(--edge));
+    margin-inline: 0;
+    padding-right: 0;
+  }
+  .has-scene section {
+    margin-top: 6rem;
+  }
+  /* Room between the projects, so the camera has time to turn from one to the next. */
+  .has-scene article + article {
+    margin-top: 9rem;
+  }
+  .has-scene .stage-slot {
+    height: 0;
+  }
+  .stage {
+    position: fixed;
+    inset: 0 0 0 calc(var(--cv-width) + var(--edge) + 2.5rem);
+    height: auto;
+    padding-bottom: 1.5rem;
+  }
+  .panel {
+    padding-inline: 1.5rem 2.5rem;
+  }
+  .log {
+    height: 9.6em;
+    font-size: 0.75rem;
+  }
+}
+
+/* Wide enough for a log with everything on one line. */
+@media (min-width: 78rem) {
+  .log li {
+    grid-template-columns: 5em 9em 12em 1fr;
+  }
+  .log li > :last-child {
+    grid-column: auto;
+  }
+  .log .time {
+    display: inline;
+    color: var(--quiet);
+  }
+}
+
+/* ---------- Explore mode ---------- */
+
+/* The same scene, grown to fill the window. The page under it does not move, so leaving puts
+   you back exactly where you were. */
+.exploring,
+.exploring body {
+  overflow: hidden;
+}
+.exploring .stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  height: auto;
+  padding-bottom: 1.25rem;
+}
+.exploring .view canvas {
+  touch-action: none !important; /* here a finger drags planets instead of the page */
+}
+.exploring .panel {
+  padding-inline: var(--edge);
+}
+
+/* ---------- Paper ---------- */
+
+@media print {
+  :root {
+    --text: #000;
+    --quiet: #444;
+    --line: #bbb;
+    --background: #fff;
+    color-scheme: light;
+  }
+  main {
+    width: auto !important;
+    max-width: none;
+    padding: 0;
+  }
+  section,
+  article + article {
+    margin-top: 1.5rem !important;
+  }
+  article,
+  section:not(:has(article)) {
+    break-inside: avoid;
+  }
+  h3::before {
+    print-color-adjust: exact; /* browsers leave out background colours otherwise */
+  }
+  .stage-slot {
+    display: none !important;
+  }
+}
