@@ -70,16 +70,18 @@ const iconOf = (bodyId: string) => icons[`../textures/icon-${system.find(({ id }
               {project.when && <p class="when">{project.when}</p>}
               <p class="summary">{project.summary}</p>
               <p>{project.details}</p>
-              {project.link && (
-                <p>
-                  <a href={project.link.url}>{project.link.text}</a>
+              {project.links && (
+                <p class="project-links">
+                  {project.links.map((link) => <a href={link.url}>{link.text}</a>)}
                 </p>
               )}
               {project.story && (
                 // The browser opens and closes this by itself, also without JavaScript.
                 <details>
                   <summary>The full story</summary>
-                  {project.story.map((paragraph) => <p>{paragraph}</p>)}
+                  {project.story.map((part) =>
+                    typeof part === 'string' ? <p>{part}</p> : <ul>{part.map((item) => <li>{item}</li>)}</ul>,
+                  )}
                 </details>
               )}
             </article>

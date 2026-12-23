@@ -178,6 +178,12 @@ article .when + .summary {
   margin-top: 0.35rem;
 }
 
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+}
+
 /* The long version of a project. */
 details {
   margin-top: 1rem;
@@ -206,10 +212,28 @@ details[open] summary::before {
 details summary:hover {
   color: var(--red-soft);
 }
-details p {
+details p,
+details ul {
   margin-top: 0.75rem;
   color: var(--quiet);
   font-size: 0.9375rem;
+}
+details p + ul {
+  margin-top: 0.4rem;
+}
+details li {
+  position: relative;
+  margin-top: 0.3rem;
+  padding-left: 1.1rem;
+}
+details li::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: 0;
+  width: 0.35rem;
+  height: 0.35rem;
+  background: var(--red);
 }
 /* Folds open smoothly in browsers that can do that. In others it is simply open. */
 @media (prefers-reduced-motion: no-preference) {

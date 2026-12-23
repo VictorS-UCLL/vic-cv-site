@@ -8,9 +8,12 @@ export interface Project {
   when?: string;
   summary: string;
   details: string;
-  /** The long version, one string per paragraph. It is folded away until somebody opens it. */
-  story?: string[];
-  link?: { text: string; url: string };
+  /**
+   * The long version, folded away until somebody opens it. A string is a paragraph, a list of
+   * strings is a list.
+   */
+  story?: (string | string[])[];
+  links?: { text: string; url: string }[];
 }
 
 export const cv = {
@@ -48,29 +51,86 @@ export const cv = {
       name: 'vicLab',
       summary: 'My Kubernetes homelab on one old gaming laptop.',
       details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD.',
-      link: { text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' },
+      story: [
+        "An old HP Pavilion gaming laptop that runs Kubernetes on bare-metal Talos Linux, managed entirely from one Git repository. If it's not in Git, it doesn't exist: if the laptop dies, I reinstall Talos, run one script, and Argo CD rebuilds the rest.",
+        'How it is built:',
+        [
+          'GitOps with Argo CD: a new service is one new file and a merged pull request',
+          "The laptop's graphics card is available to the apps in the cluster",
+          'Secrets are encrypted with SOPS and age before they are committed, and every version is pinned',
+          "AI tools get read-only access: they can look at the cluster, but can't change anything or read secrets",
+          'Big decisions are written down, like why there is only one node: three nodes on one laptop would still share one disk and one power supply',
+        ],
+        "Hardest problem: the graphics card. Under Proxmox it couldn't be passed through to the cluster, so I removed Proxmox and installed Talos directly on the laptop. Then the GPU plugin still started nowhere: it only runs on nodes with a certain label, which I added to the Talos config.",
+        'Next up: monitoring, backups, and a timed rebuild from zero.',
+      ],
+      links: [{ text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' }],
     },
     {
       bodyId: 'leuven-airlines',
       name: 'Leuven Airlines',
+      when: 'May 2026 – Jun 2026',
       summary: 'IoT crash detection and GPS tracking, built by a team of six.',
       details:
         'As Integration Engineer I ran it on OpenShift, reworked the pipelines and tested the rollback runbook by deploying a broken image on purpose.',
+      story: [
+        "An IoT system for crash detection and GPS tracking, built by a six-person Scrum team in UCLL's IT Integration Project. An ESP32 device sends telemetry through RabbitMQ to a Spring Boot backend and PostgreSQL, and a web dashboard shows it live.",
+        'I was the Integration Engineer, responsible for the backend and getting it deployed:',
+        [
+          'Ran the stack on OKD (OpenShift), with health probes, resource limits and persistent storage',
+          'Reworked the GitHub Actions pipelines and added code quality checks',
+          'Moved plaintext database credentials into Kubernetes Secrets',
+          'Added versioned database migrations with Flyway, and nightly backups with a tested restore',
+          'Wrote a rollback runbook and tested it by deploying a broken image on purpose',
+        ],
+        'Hardest problem: the device was publishing, but the database had been stale for five days. I traced it from the message broker through the pod logs to the database and found a missing binding between the RabbitMQ exchange and the queue.',
+      ],
     },
     {
       bodyId: 'dotquest',
       name: 'DotQuest',
+      when: 'Sep 2026 – Dec 2026',
       summary: 'An AI domain name generator for an external client, built by a team of nine.',
       details:
         "Handling QA and DevOps taught me to test a product before the client sees it, to get a whole team's work released, and to never let a failed check pass for a good result.",
+      story: [
+        "A proof of concept for DNS Belgium, built by a team of nine in UCLL's Senior IT Industry Project. You describe a business or idea in English, Dutch or French, and the app suggests domain names and shows which ones are still available across several extensions.",
+        'I was responsible for QA and DevOps:',
+        [
+          'Extended the GitHub Actions pipeline with tests, coverage, linting and build checks on pull requests',
+          'Managed releases to production on OKD (OpenShift), on a platform provided by UCLL',
+          "Set up the Git workflow, branch protection and the team's rules for using AI coding tools",
+          'Fixed security issues, including a backend container running as root and outdated dependencies',
+          'Compared three small language models on speed and valid output, and ran the chosen one (gemma3:4b) with Ollama',
+        ],
+        'Hardest problem: availability results we couldn\'t trust. I fixed how registry answers were read and added a fallback for .be domains, so a failed check shows "Unknown" and never "Available".',
+        'By the end, the team had 558 automated backend tests and 76 frontend tests.',
+      ],
     },
     {
       bodyId: 'nasa-space-apps',
       name: 'NASA Space Apps 2026',
+      when: 'Nov 2026',
       summary: "Semantic search over NASA's combustion research.",
       details:
         'I worked on the search page and on comparing embedding models with a labelled question set.',
-      link: { text: 'Flame in Freefall (live site)', url: 'https://lamaaboukhalilucll.github.io/Data-Beyond-Space/#/' },
+      story: [
+        "Flame in Freefall, built by our team Data Beyond Space in one weekend. Astronauts in a Moon Base will breathe air with more oxygen than on Earth, and fire starts more easily in it. Our dashboard reads all 24 combustion investigations in NASA's repository and shows how much of that data was gathered in Moon Base air, and where it stops.",
+        "I worked on the data and on Ask, the page that searches NASA's records:",
+        [
+          "Wrote the first scripts that collected NASA's 24 investigations, their tables and the publications they list",
+          "Extended the search: next to quotations it shows numbers counted from NASA's tables, and it says so when NASA has no data",
+          'Measured it with 40 test questions, and kept half of them apart from the tuning for a fairer score',
+          'Compared two small language models that run in the browser. Matching by meaning alone, the new one put the right investigation first for 14 of the 20 questions kept apart, the old one for 9',
+          "Checked the AI-written texts against NASA's records, and marked which drawings were made with AI",
+        ],
+        'Most useful result: I tried several smarter ways to rank the answers. None of them beat the simple one, so none of them went in.',
+        'We built it with AI assistance, also for the test questions, and the site says so openly.',
+      ],
+      links: [
+        { text: 'Flame in Freefall (live site)', url: 'https://lamaaboukhalilucll.github.io/Data-Beyond-Space/#/' },
+        { text: 'The code on GitHub', url: 'https://github.com/LamaAboukhalilUCLL/Data-Beyond-Space' },
+      ],
     },
     {
       bodyId: 'junior-workplace',
