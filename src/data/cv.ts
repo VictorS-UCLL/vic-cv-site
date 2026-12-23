@@ -144,7 +144,6 @@ export const cv = {
           'Experiments that somebody else can repeat, with fixed configurations',
           'A shared codebase with pull requests, and automated tests on each of them with GitHub Actions',
         ],
-        'Part of the code was written with AI assistance, which the course allowed.',
       ],
     },
     {
