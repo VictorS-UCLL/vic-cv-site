@@ -35,6 +35,9 @@ export function Help({ exploring }: { exploring: boolean }) {
       <li>
         <Shoot /> it to send a meteor
       </li>
+      <li>
+        <Shoot /> <b>vicLab</b> to end the world
+      </li>
       {exploring && (
         <li>
           <Key>Drag</Key> a planet away, or throw it out of the universe
@@ -54,6 +57,6 @@ export function Help({ exploring }: { exploring: boolean }) {
 export function Mood({ statuses, isOutage }: { statuses: Statuses; isOutage: boolean }) {
   const isBroken = (spec: BodySpec) => statuses[spec.id] !== statusAtRest(spec);
   if (isOutage) return <p className="mood">You broke everything. Give it a moment.</p>;
-  if (system.some(isBroken)) return <p className="mood">Ouch. Watch it fix itself.</p>;
+  if (system.some(isBroken)) return <p className="mood">Watch it fix itself.</p>;
   return <p className="mood">Go ahead, it all rebuilds itself. Even the moons.</p>;
 }

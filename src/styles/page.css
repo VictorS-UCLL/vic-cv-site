@@ -506,6 +506,10 @@ footer a {
   grid-column: 1;
   gap: 0.45rem 1.6rem;
 }
+.help b {
+  color: var(--red-soft);
+  font-weight: 600;
+}
 /* Looks like a key you can press. */
 kbd {
   display: inline-block;
