@@ -60,7 +60,8 @@ const LOOKS: Record<SurfaceName, Look> = {
   },
   mars: { maps: ['mars', 'mars-slopes'], tilt: 25.2, facing: -62, day: 280, paint: relief(1.15) },
   moon: { maps: ['moon', 'moon-slopes'], tilt: 6.7, facing: -8, day: 420, paint: relief(1.9) },
-  mercury: { maps: ['mercury'], tilt: 0, facing: 40, day: 340, paint: 'diffuseColor.rgb = pow(groundHere * 1.5, vec3(1.3));' },
+  // Turns slowly, so its heart stays in view for a while.
+  pluto: { maps: ['pluto'], tilt: 0, facing: -20, day: 900, paint: 'diffuseColor.rgb = groundHere * 1.15;' },
   venus: { maps: ['venus'], tilt: 3, facing: 0, day: 180, paint: 'diffuseColor.rgb = pow(groundHere, vec3(1.25)) * 0.75;' },
   ganymede: photo('ganymede'),
   io: photo('io'),

@@ -6,7 +6,7 @@ import { skillGroups, type Skill } from './skills';
 /** Real moons of the Earth, Mars, Jupiter and Saturn. */
 export type MoonName = 'moon' | 'phobos' | 'io' | 'europa' | 'ganymede' | 'mimas' | 'tethys' | 'dione' | 'iapetus';
 /** What a body looks like from the outside. See src/scene/surface.ts. */
-export type SurfaceName = 'star' | 'earth' | 'mars' | 'mercury' | 'venus' | MoonName;
+export type SurfaceName = 'star' | 'earth' | 'mars' | 'pluto' | 'venus' | MoonName;
 
 export interface BodySpec {
   id: string;
@@ -49,17 +49,6 @@ const starAndPlanets: BodySpec[] = [
     orbit: null,
   },
   {
-    id: 'junior-workplace',
-    name: 'Junior Workplace',
-    wave: 1,
-    radius: 0.5,
-    layers: 16,
-    wedges: 16,
-    surface: 'mercury', // the first planet, for my first real project
-    colour: '#6E6258',
-    orbit: { radius: 3.6, periodSeconds: 60, startAngle: 2.6 },
-  },
-  {
     id: 'leuven-airlines',
     name: 'Leuven Airlines',
     wave: 1,
@@ -68,7 +57,7 @@ const starAndPlanets: BodySpec[] = [
     wedges: 26,
     surface: 'earth', // the project is about GPS tracking
     colour: '#6B6259',
-    orbit: { radius: 6.3, periodSeconds: 95, startAngle: 0.35 },
+    orbit: { radius: 4.4, periodSeconds: 72, startAngle: 0.35 },
   },
   {
     id: 'dotquest',
@@ -79,18 +68,7 @@ const starAndPlanets: BodySpec[] = [
     wedges: 18,
     surface: 'mars',
     colour: '#7D3B2E',
-    orbit: { radius: 9.1, periodSeconds: 140, startAngle: 2.7 },
-  },
-  {
-    id: 'nasa-space-apps',
-    name: 'NASA Space Apps',
-    wave: 1,
-    radius: 0.7,
-    layers: 20,
-    wedges: 20,
-    surface: 'moon', // the project is about fire safety on a Moon base
-    colour: '#77757A',
-    orbit: { radius: 11.6, periodSeconds: 190, startAngle: 5.6 },
+    orbit: { radius: 7.22, periodSeconds: 112, startAngle: 2.7 },
   },
   {
     id: 'ai-applications',
@@ -101,7 +79,29 @@ const starAndPlanets: BodySpec[] = [
     wedges: 21,
     surface: 'venus', // always hidden behind clouds, like this project behind its NDA
     colour: '#7D6B52',
-    orbit: { radius: 14, periodSeconds: 240, startAngle: 3.9 },
+    orbit: { radius: 9.65, periodSeconds: 152, startAngle: 3.9 },
+  },
+  {
+    id: 'nasa-space-apps',
+    name: 'NASA Space Apps',
+    wave: 1,
+    radius: 0.7,
+    layers: 20,
+    wedges: 20,
+    surface: 'moon', // the project is about fire safety on a Moon base
+    colour: '#77757A',
+    orbit: { radius: 12, periodSeconds: 196, startAngle: 5.6 },
+  },
+  {
+    id: 'junior-workplace',
+    name: 'Junior Workplace',
+    wave: 1,
+    radius: 0.45,
+    layers: 15,
+    wedges: 15,
+    surface: 'pluto', // the farthest one. It has five moons, like this project has five skills
+    colour: '#6E5548',
+    orbit: { radius: 14, periodSeconds: 240, startAngle: 0.5 },
   },
 ];
 

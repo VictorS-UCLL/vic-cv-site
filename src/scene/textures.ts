@@ -3,7 +3,7 @@
 import { tellProgress } from './pageHooks';
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
-const planets = ['earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'mercury', 'venus'] as const;
+const planets = ['earth', 'earth-extra', 'mars', 'mars-slopes', 'moon', 'moon-slopes', 'pluto', 'venus'] as const;
 const moons = ['phobos', 'io', 'europa', 'ganymede', 'mimas', 'tethys', 'dione', 'iapetus'] as const;
 const names = ['sky', ...planets, ...moons] as const;
 export type TextureName = (typeof names)[number];

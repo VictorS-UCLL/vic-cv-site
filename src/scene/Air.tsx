@@ -13,6 +13,7 @@ const AIR: Partial<Record<SurfaceName, { colour: string; strength: number }>> = 
   earth: { colour: '#7FB2FF', strength: 0.75 },
   venus: { colour: '#E9DCC6', strength: 0.22 },
   mars: { colour: '#D9A08E', strength: 0.1 },
+  pluto: { colour: '#9CC3EE', strength: 0.16 }, // a thin blue haze, seen by New Horizons
 };
 
 const WHERE = /* glsl */ `

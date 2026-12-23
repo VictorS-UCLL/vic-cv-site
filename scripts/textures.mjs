@@ -140,11 +140,26 @@ async function moon() {
   await save('moon-slopes', slopes(heights, 0.5, 1_737_400, 2.6), WIDTH, HEIGHT, 55);
 }
 
-async function mercury() {
-  // A bit warmer and darker than the original. Mercury really is, and it keeps it apart from the
-  // Moon. It has no slopes: the craters in this photo already have their own shadows.
-  const ground = repaint(await pixels('mercury/mercury.jpg', 3), (r, g, b) => [r * 0.98, g * 0.87, b * 0.77]);
-  await save('mercury', ground, WIDTH, HEIGHT, 50);
+async function pluto() {
+  const map = await pixels('pluto/pluto.jpg', 3);
+  const ground = Buffer.from(map);
+  // It was winter in the south when the only spacecraft flew past, so the map is black there. Below 25
+  // degrees south it continues as a mirror of what is above that, a bit darker. Further down it comes
+  // from another place, or you would see that it is a mirror.
+  const edge = Math.round(HEIGHT * (0.5 + 25 / 180));
+  for (let y = edge; y < HEIGHT; y++) {
+    const down = y - edge;
+    const row = Math.round(edge - down * 0.8) * WIDTH;
+    const mix = Math.min(down / 160, 1);
+    const dark = 1 - (0.3 * down) / (HEIGHT - edge);
+    for (let x = 0; x < WIDTH; x++) {
+      const elsewhere = (x + 1500) % WIDTH;
+      for (let c = 0; c < 3; c++) {
+        ground[(y * WIDTH + x) * 3 + c] = (map[(row + x) * 3 + c] * (1 - mix) + map[(row + elsewhere) * 3 + c] * mix) * dark;
+      }
+    }
+  }
+  await save('pluto', ground, WIDTH, HEIGHT, 55);
 }
 
 async function venus() {
@@ -218,7 +233,7 @@ async function icons() {
     await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 86 }).toFile(`${to}/icon-${name}.webp`);
   };
   const [w, h] = [1024, 512];
-  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['mercury', 40], ['venus', 0]]) {
+  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8], ['pluto', 0], ['venus', 0]]) {
     const map = await sharp(`${to}/${name}.avif`).resize(w, h).raw().toBuffer();
     await draw(name, (x, y, z, lit) => {
       const u = Math.floor(((Math.atan2(x, z) / (2 * Math.PI) + 0.5 + facing / 360 + 1) % 1) * w);
@@ -241,7 +256,7 @@ async function icons() {
   });
 }
 
-const all = { sky, earth, mars, moon, mercury, venus, moons };
+const all = { sky, earth, mars, moon, pluto, venus, moons };
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(all).map(([name, make]) => (wanted.length === 0 || wanted.includes(name)) && make()));
 await icons();

@@ -54,25 +54,6 @@ export const cv = {
       links: [{ text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' }],
     },
     {
-      bodyId: 'junior-workplace',
-      name: 'Junior Workplace',
-      when: 'Sep 2025 – Jan 2026',
-      summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
-      details:
-        'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
-      story: [
-        "A full-stack web platform, developed in UCLL's Junior Workplace course in collaboration with senior students and an external company, BuildBase.",
-        'I contributed to the backend and took part in the CI/CD process:',
-        [
-          'Implemented features from user stories',
-          'Developed and tested REST API functionality in Java with Spring Boot and Maven',
-          'Worked in an Agile workflow, with OpenProject for sprint planning',
-          'Used GitHub for version control, pull requests and automated pipelines',
-          'Took part in the CI/CD process that builds Docker images and deploys the application in a containerized environment',
-        ],
-      ],
-    },
-    {
       bodyId: 'leuven-airlines',
       name: 'Leuven Airlines',
       when: 'May 2026 – Jun 2026',
@@ -112,6 +93,25 @@ export const cv = {
       ],
     },
     {
+      bodyId: 'ai-applications',
+      // Under NDA. Nothing about the company, its field, the system or its results belongs here.
+      name: 'AI Applications',
+      when: 'Oct 2026 – Dec 2026',
+      summary: 'An AI project for a real company, built by a team of five. Under NDA.',
+      details:
+        "That's why its planet is Venus: always there, always behind clouds. The company, the problem and the results stay secret, but not what I learned to work with.",
+      story: [
+        "A team project in UCLL's AI Applications course, for an external company. I signed a confidentiality agreement, so this page leaves out who the company is, what it asked for, what we built and how well it worked.",
+        'What I can share is what I worked with:',
+        [
+          'Computer vision in Python, with PyTorch and open-source models',
+          'Labelling data, training models, and testing them on data they had never seen',
+          'Experiments that somebody else can repeat, with fixed configurations',
+          'A shared codebase with pull requests, and automated tests on each of them with GitHub Actions',
+        ],
+      ],
+    },
+    {
       bodyId: 'nasa-space-apps',
       name: 'NASA Space Apps 2026',
       when: 'Nov 2026',
@@ -136,21 +136,21 @@ export const cv = {
       ],
     },
     {
-      // Under NDA. Nothing about the company, its field, the system or its results belongs here.
-      bodyId: 'ai-applications',
-      name: 'AI Applications',
-      when: 'Oct 2026 – Dec 2026',
-      summary: 'An AI project for a real company, built by a team of five. Under NDA.',
+      bodyId: 'junior-workplace',
+      name: 'Junior Workplace',
+      when: 'Sep 2025 – Jan 2026',
+      summary: 'A full-stack web platform, built with senior students and an external company, BuildBase.',
       details:
-        "That's why its planet is Venus: always there, always behind clouds. The company, the problem and the results stay secret, but not what I learned to work with.",
+        'I built features from user stories in Agile sprints, developed and tested REST APIs in Java with Spring Boot and Maven, and took part in the CI/CD that builds Docker images and deploys the app in containers.',
       story: [
-        "A team project in UCLL's AI Applications course, for an external company. I signed a confidentiality agreement, so this page leaves out who the company is, what it asked for, what we built and how well it worked.",
-        'What I can share is what I worked with:',
+        "A full-stack web platform, developed in UCLL's Junior Workplace course in collaboration with senior students and an external company, BuildBase.",
+        'I contributed to the backend and took part in the CI/CD process:',
         [
-          'Computer vision in Python, with PyTorch and open-source models',
-          'Labelling data, training models, and testing them on data they had never seen',
-          'Experiments that somebody else can repeat, with fixed configurations',
-          'A shared codebase with pull requests, and automated tests on each of them with GitHub Actions',
+          'Implemented features from user stories',
+          'Developed and tested REST API functionality in Java with Spring Boot and Maven',
+          'Worked in an Agile workflow, with OpenProject for sprint planning',
+          'Used GitHub for version control, pull requests and automated pipelines',
+          'Took part in the CI/CD process that builds Docker images and deploys the application in a containerized environment',
         ],
       ],
     },

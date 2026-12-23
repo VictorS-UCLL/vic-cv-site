@@ -79,7 +79,7 @@ describe('dragging a planet', () => {
 
   test('a planet that comes by pushes the one you hold aside', () => {
     const world = createWorld(system);
-    const ahead = orbitPosition(planets[2], 8); // where the next planet will be in 8 seconds
+    const ahead = orbitPosition(planets[1], 8); // where the next planet will be in 8 seconds
     holdBody(world, planet.id, ahead);
     run(world, 16, () => expectNoOverlap(world));
   });
@@ -103,7 +103,7 @@ describe('dragging a planet', () => {
 });
 
 describe('throwing a planet', () => {
-  const moon = planets[2];
+  const moon = planets.find((spec) => spec.id === 'nasa-space-apps')!;
   const isGone = (world: World, id: string) => world.actual.bodies[id].placedAt.every((placedAt) => placedAt === null);
 
   test('thrown hard, it flies out of sight, is gone, and a new one is printed on its orbit', () => {
