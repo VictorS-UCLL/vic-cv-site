@@ -3,7 +3,7 @@
 
 import type { BodySpec } from '../data/system';
 import { pieceCount } from './pieces';
-import { add, type Vec3 } from './vec';
+import { add, scale, subtract, type Vec3 } from './vec';
 
 /** A freshly printed piece is hot for this long. */
 export const COOLING_SECONDS = 0.35;
@@ -32,6 +32,8 @@ export interface Printer {
   tip: Vec3;
   /** 0 is up and out of sight, 1 is down and ready to print. */
   lowered: number;
+  /** True when it fills a hole in a planet that is still there, instead of printing a new one. */
+  patching: boolean;
 }
 
 /** A planet that somebody let go of while it was still moving. */
@@ -113,7 +115,21 @@ export function homeOf(spec: BodySpec, { bodies, time }: Pick<ActualState, 'bodi
   return spec.moonOf ? add(bodies[spec.moonOf].position, onOrbit) : onOrbit;
 }
 
+/** How fast a body moves as long as nothing disturbs it. A moon also has the speed of its planet. */
+export function orbitVelocity(desired: BodySpec[], spec: BodySpec, time: number): Vec3 {
+  const own = scale(subtract(orbitPosition(spec, time + 0.1), orbitPosition(spec, time)), 10);
+  const planet = desired.find(({ id }) => id === spec.moonOf);
+  return planet ? add(own, orbitVelocity(desired, planet, time)) : own;
+}
+
 export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => placedAt !== null);
+
+/**
+ * True for a body that is all there, apart from a hole or two. It is printed from the bottom up, so
+ * without its very last piece it isn't standing yet.
+ */
+export const isStanding = ({ placedAt }: BodyState) =>
+  placedAt.at(-1) !== null && placedAt.filter((time) => time === null).length < 0.1 * placedAt.length;
 
 /** Numbers of the pieces that are still in place. */
 export const piecesInPlace = ({ placedAt }: BodyState) =>
@@ -130,7 +146,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
       sentTo: null,
       placedAt: new Array(pieceCount(spec)).fill(-Infinity),
       debris: [],
-      printer: { queue: [], laid: 0, tip: [0, 0, 0], lowered: 0 },
+      printer: { queue: [], laid: 0, tip: [0, 0, 0], lowered: 0, patching: false },
     };
   }
   return {

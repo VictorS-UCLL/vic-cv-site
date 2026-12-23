@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { AdditiveBlending, Color, ShaderMaterial, Vector3, type Mesh } from 'three';
 import { system, type BodySpec, type SurfaceName } from '../data/system';
+import { isStanding } from '../loop/state';
 import type { World } from '../loop/world';
 import { SUN_DIRECTION } from './Lights';
 import { NOISE } from './noise';
@@ -46,7 +47,8 @@ const GLOW = /* glsl */ `
   }
 `;
 
-/** A thin glowing layer of air around a planet. It is gone as soon as the planet breaks. */
+/** A thin glowing layer of air around a planet. It is gone as soon as the planet breaks, but it
+    stays when there is only a crater in the ground. */
 export function Air({ world, spec }: { world: World; spec: BodySpec }) {
   const shell = useRef<Mesh>(null);
   const air = AIR[spec.surface];
@@ -74,7 +76,7 @@ export function Air({ world, spec }: { world: World; spec: BodySpec }) {
     const body = world.actual.bodies[spec.id];
     shell.current.position.set(...body.position);
     material.uniforms.centre.value.copy(shell.current.position);
-    material.uniforms.strength.value = follow(material.uniforms.strength.value, isComplete(body.placedAt) ? air.strength : 0, elapsed);
+    material.uniforms.strength.value = follow(material.uniforms.strength.value, isStanding(body) ? air.strength : 0, elapsed);
   });
 
   if (!air) return null;

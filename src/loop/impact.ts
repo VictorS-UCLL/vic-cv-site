@@ -9,8 +9,9 @@
 
 import type { BodySpec } from '../data/system';
 import { startSupernova } from './blackHole';
+import { dent, planetAt } from './bounce';
 import { breakOff } from './debris';
-import { hasPieces, orbitPosition, piecesInPlace, type Meteor } from './state';
+import { hasPieces, orbitVelocity, piecesInPlace, type Meteor } from './state';
 import { add, cross, distance, dot, randomDirection, scale, subtract, unit, type Vec3 } from './vec';
 import type { World } from './world';
 
@@ -21,6 +22,7 @@ const PIERCE_SPEED = 5.5; // it loses most of its speed on the way in
 const TUNNEL_RADIUS = 0.3;
 const BURST_AFTER = 1.4; // how far out the other side it is when the planet lets go
 const GONE_AFTER = 4; // and how far when it has shrunk away
+const METEOR_RADIUS = 0.27;
 const BLAST_SPEED = 8;
 const PUSH_SPEED = 0.9; // what the momentum of the meteor adds to every chunk
 /** Everything smaller than this gets a smaller impact. That is only the moons. */
@@ -72,8 +74,16 @@ export function moveMeteors(world: World, dt: number): void {
     }
     if (before < 0 && isThere) shake(world, 0.1 * meteor.scale);
     pierce(world, spec, meteor);
+    // Behind a moon there is often a planet, and that is where the meteor ends.
+    const at = meteorPosition(world, meteor);
+    const ground = meteor.travelled > meteor.exit ? planetAt(world, at, spec) : undefined;
     const burstAt = meteor.exit + BURST_AFTER * meteor.scale;
-    if (before < burstAt && meteor.travelled >= burstAt) burst(world, spec, meteor);
+    if (before < burstAt && (meteor.travelled >= burstAt || ground)) burst(world, spec, meteor);
+    if (ground) {
+      const spot = scale(unit(subtract(at, world.actual.bodies[ground.id].position)), ground.radius);
+      dent(world, ground, spot, METEOR_RADIUS * meteor.scale);
+      meteor.travelled = Infinity;
+    }
   }
 
   world.actual.meteors = world.actual.meteors.filter((meteor) => {
@@ -121,9 +131,8 @@ function burst(world: World, spec: BodySpec, meteor: Meteor): void {
   // Rule 4. The spin of a solid ball that gets a push at `spot`: 5/2 × (spot × push) / radius².
   const spin = scale(cross(meteor.spot, meteor.heading), (2.5 * PUSH_SPEED) / spec.radius ** 2);
   const power = Math.sqrt(meteor.scale); // the pieces of a moon don't fly as far
-  // The planet was moving along its orbit, and its chunks keep that speed.
-  const orbiting = scale(subtract(orbitPosition(spec, actual.time + 0.1), orbitPosition(spec, actual.time)), 10);
-  const drift = add(scale(meteor.heading, PUSH_SPEED), orbiting); // rule 3
+  // It was moving along its orbit, and its chunks keep that speed.
+  const drift = add(scale(meteor.heading, PUSH_SPEED), orbitVelocity(world.desired, spec, actual.time)); // rule 3
 
   breakOff(body, world.shapes[spec.id], remaining, {
     chunkSize: 14,

@@ -122,11 +122,13 @@ const BEND = /* glsl */ `
       if (ragged == 0.0) return spot;
       // Rock doesn't break along straight lines. So push every corner a bit aside, in a way that
       // only depends on where it is: neighbours still fit together, but no cut is straight.
-      vec3 at = spot * 3.2 / bodyRadius;
+      // The noise has a grid. The 0.37 keeps the edges of the layers off its lines, because there the
+      // graphics card can round two neighbours to different sides, and that leaves a crack.
+      vec3 at = spot * 3.2 / bodyRadius + 0.37;
       spot += (vec3(noise(at), noise(at + 31.0), noise(at + 57.0)) - 0.5) * 0.17 * bodyRadius;
-      // The outside has to stay on the ball.
+      // The outside has to stay on the ball, and the rock inside a bit below it, or it sticks out.
       float size = length(spot);
-      return spot * (corner.x > 0.999 ? bodyRadius / size : min(1.0, bodyRadius / size));
+      return spot * (corner.x > 0.999 ? bodyRadius / size : min(1.0, 0.98 * bodyRadius / size));
     }
   #endif
 `;
@@ -175,6 +177,7 @@ const TOOLS = /* glsl */ `
   uniform vec3 rockColour;
   uniform vec3 hotColour;
   uniform float molten;
+  uniform float scorched;
   uniform float burning;
   uniform float time;
   ${NOISE}
@@ -225,11 +228,13 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
 
     vec3 rock = mix(rockColour * 0.5, rockColour, smoothstep(0.45, 0.95, depth));
     rock *= mix(0.45, 1.0, smoothstep(0.985, 0.95, depth)); // the crust
-    diffuseColor.rgb = rock * (0.35 + 0.95 * h) * mix(0.62, 1.0, groove);
+    diffuseColor.rgb = rock * (0.35 + 0.95 * h) * mix(0.62, 1.0, groove) * mix(1.0, 0.3, scorched);
 
     float cracks = pow(1.0 - abs(2.0 * cloudy(atRest * 9.0) - 1.0), 5.0);
     float core = smoothstep(1.0, 0.15, depth);
-    totalEmissiveRadiance += vec3(1.0, 0.04, 0.018) * molten * (0.55 * core * core + cracks * core * 1.7);
+    // Only the core of a broken planet is hot. In a crater all of the rock is.
+    float hotRock = mix(0.55 * core * core + cracks * core * 1.7, 0.3 + 1.3 * cracks, scorched);
+    totalEmissiveRadiance += vec3(1.0, 0.04, 0.018) * molten * hotRock;
     totalEmissiveRadiance += hotColour * heat * smoothstep(0.88, 1.0, reach) * 1.4;
   }
 `;
@@ -262,6 +267,8 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     ragged: { value: 0 },
     /** How much the inside still glows after an impact. */
     molten: { value: 0 },
+    /** 1 while there is only a crater in the ground: burnt black, and glowing for a moment. */
+    scorched: { value: 0 },
     /** How bright the star burns. */
     burning: { value: 1 },
     time: { value: 0 },

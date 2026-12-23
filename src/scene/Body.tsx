@@ -4,7 +4,7 @@ import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3, type Group, typ
 import type { BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { RINGS, type PieceShape } from '../loop/pieces';
-import { COOLING_SECONDS, type ActualState, type BodyState } from '../loop/state';
+import { COOLING_SECONDS, isStanding, type ActualState, type BodyState } from '../loop/state';
 import { add, length, scale as multiply, subtract, unit, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
@@ -95,7 +95,9 @@ export function Body({ world, spec, textures, canDrag, onPick, onHit }: Props) {
     if (isWhole && !calm) days.current += elapsed / surface.day;
     surface.turnTo(days.current);
     uniforms.time.value = calm ? 0 : actual.time;
-    uniforms.ragged.value = body.debris.length > 0 ? 1 : 0;
+    const hasCrater = isStanding(body) && body.placedAt.includes(null);
+    uniforms.ragged.value = hasCrater || body.debris.length > 0 ? 1 : 0;
+    uniforms.scorched.value = hasCrater ? 1 : 0;
     uniforms.molten.value = Math.exp(-(body.debris[0]?.age ?? Infinity) / GLOW_SECONDS);
     if (!spec.orbit) {
       // The star lights up slowly once its last piece is in, and flares before it explodes.

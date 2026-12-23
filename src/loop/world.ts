@@ -6,6 +6,7 @@
 
 import type { BodySpec } from '../data/system';
 import { advanceCollapse } from './blackHole';
+import { bounceDebris } from './bounce';
 import { moveDebris } from './debris';
 import { moveBodies } from './drift';
 import { loseMoons, moveMeteors } from './impact';
@@ -48,6 +49,7 @@ export function step(world: World, elapsed: number): void {
   advanceCollapse(world, dt);
   loseMoons(world);
   moveDebris(world.actual, dt);
+  bounceDebris(world);
   for (const spec of world.desired) {
     runPrinter(world.actual.bodies[spec.id], spec, world.shapes[spec.id], world.actual.time, dt);
   }

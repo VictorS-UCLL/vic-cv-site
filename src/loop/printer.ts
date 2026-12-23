@@ -12,6 +12,8 @@ import { add, distance, scale, type Vec3 } from './vec';
 /** Time to print a whole body, not counting the moves between gaps. */
 const FULL_PRINT_SECONDS = 9;
 const MOON_PRINT_SECONDS = 2.4;
+/** Time for one piece of a hole in the ground. A lot longer, or the repair would be over in a blink. */
+const PATCH_SECONDS = 0.2;
 /** Coming down before a print, and going up after it. */
 const LOWER_SECONDS = 0.45;
 /** Speed of the nozzle when it moves without printing. Faster than printing, as on a real one. */
@@ -27,13 +29,17 @@ export function runPrinter(body: BodyState, spec: BodySpec, shapes: PieceShape[]
     return;
   }
 
+  // It prints from the bottom up. So when the very last piece is there already, this is only a hole.
+  printer.patching = body.placedAt.at(-1) !== null;
+
   // Fully up means it can start anywhere, so it comes down right where the work is.
   if (printer.lowered === 0) printer.tip = tipOver(shapes[queue[0]], spec, 0);
   printer.lowered = Math.min(printer.lowered + dt / LOWER_SECONDS, 1);
   if (printer.lowered < 1) return;
 
   // Spend this frame's time piece by piece: first on getting there, then on printing.
-  const secondsPerPiece = (spec.moonOf ? MOON_PRINT_SECONDS : FULL_PRINT_SECONDS) / shapes.length;
+  const all = spec.moonOf ? MOON_PRINT_SECONDS : FULL_PRINT_SECONDS;
+  const secondsPerPiece = printer.patching ? PATCH_SECONDS : all / shapes.length;
   let seconds = dt;
   while (queue.length > 0) {
     const shape = shapes[queue[0]];

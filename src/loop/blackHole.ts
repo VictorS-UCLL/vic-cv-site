@@ -3,7 +3,7 @@
 
 import type { BodySpec } from '../data/system';
 import { breakOff } from './debris';
-import { hasPieces, piecesInPlace, type BlackHole } from './state';
+import { hasPieces, isStanding, piecesInPlace, type BlackHole } from './state';
 import { add, length, scale, unit, type Vec3 } from './vec';
 import type { World } from './world';
 
@@ -35,7 +35,8 @@ export function advanceCollapse(world: World, dt: number): void {
  */
 export function isLost(world: World, { id, moonOf }: BodySpec): boolean {
   const middle = world.desired.find((spec) => (moonOf ? spec.id === moonOf : spec.orbit === null));
-  const middleIsDown = middle !== undefined && world.statuses[middle.id] !== 'Healthy';
+  const middleIsDown =
+    middle !== undefined && world.statuses[middle.id] !== 'Healthy' && !isStanding(world.actual.bodies[middle.id]);
   return middleIsDown && world.statuses[id] === 'OutOfSync' && !hasPieces(world.actual.bodies[id]);
 }
 

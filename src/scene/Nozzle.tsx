@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
-import type { Group, Mesh } from 'three';
+import { Quaternion, Vector3, type Group, type Mesh } from 'three';
 import type { BodySpec } from '../data/system';
 import type { World } from '../loop/world';
 import { filament, materials, parts } from './hotend';
@@ -15,6 +15,12 @@ const TURN = 0.62;
 const BLADES = [0, 1, 2, 3, 4, 5, 6];
 /** In radians per second. Much faster, and on a screen the blades seem to turn backwards. */
 const FAN_SPEED = 13;
+/** How fast it leans over from one hole to the next. */
+const LEAN_SPEED = 10;
+const UP = new Vector3(0, 1, 0);
+const away = new Vector3();
+const goal = new Quaternion();
+
 /** The brass sticks out this far under the block. The parts above it are measured without it. */
 const BRASS = 0.05;
 
@@ -28,6 +34,7 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
   const fan = useRef<Group>(null);
   const bead = useRef<Mesh>(null);
   const strand = useMemo(() => filament(spec.colour), [spec.colour]);
+  const wasUp = useRef(true);
   const [calm] = useState(wantsLessMotion);
 
   useFrame((_, elapsed) => {
@@ -37,9 +44,19 @@ export function Nozzle({ world, spec }: { world: World; spec: BodySpec }) {
     // Slow at both ends, so it settles on the print instead of bumping into it.
     const down = printer.lowered ** 2 * (3 - 2 * printer.lowered);
     group.current.visible = down > 0;
-    if (down === 0) return;
+    if (down === 0) return void (wasUp.current = true);
+    // It prints from straight above. But over a hole in a planet there is more planet, so for a
+    // repair it comes from the side, square to the ground.
+    away.copy(UP);
+    if (printer.patching) away.set(x, y, z).normalize();
+    goal.setFromUnitVectors(UP, away);
+    if (wasUp.current) group.current.quaternion.copy(goal);
+    else group.current.quaternion.slerp(goal, Math.min(elapsed * LEAN_SPEED, 1));
+    wasUp.current = false;
+    away.copy(UP).applyQuaternion(group.current.quaternion);
+
     const size = Math.min(spec.radius / FULL_SIZE_FROM, 1);
-    group.current.position.set(position[0] + x, position[1] + y + (1 - down) * LIFT * size, position[2] + z);
+    group.current.position.set(position[0] + x, position[1] + y, position[2] + z).addScaledVector(away, (1 - down) * LIFT * size);
     group.current.scale.setScalar(Math.max(down, 0.001) * size);
     if (!calm) fan.current.rotation.z += elapsed * FAN_SPEED;
     bead.current.visible = printer.lowered === 1 && printer.queue.length > 0;

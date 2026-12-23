@@ -90,7 +90,7 @@ describe('smash and rebuild', () => {
   });
 
   test('a new entry in the data file is all a new body needs', () => {
-    const extra: BodySpec = { ...planet, id: 'extra', name: 'Extra', layers: 12, wedges: 10 };
+    const extra: BodySpec = { ...planet, id: 'extra', name: 'Extra', layers: 12, wedges: 10, orbit: { ...planet.orbit!, radius: 17 } };
     const world = createWorld([...system, extra]);
     destroy(world, 'extra');
     expect(missing(world)).toBe(0);
@@ -138,9 +138,10 @@ describe('the printer', () => {
   test('the nozzle never jumps, not even across a gap', () => {
     const world = createWorld(system);
     const { printer, placedAt } = world.actual.bodies[planet.id];
-    // Take away one half by hand, so there is a gap to cross on every layer.
+    // Take away one half by hand, so there is a gap to cross on every layer. And the very last
+    // piece, or it would count as a hole.
     world.shapes[planet.id].forEach((shape, i) => {
-      if (shape.centre[0] > 0) placedAt[i] = null;
+      if (shape.centre[0] > 0 || i === placedAt.length - 1) placedAt[i] = null;
     });
     runUntil(world, () => printer.lowered === 1);
     let last = printer.tip;
@@ -260,12 +261,16 @@ describe('moons', () => {
     const world = createWorld(system);
     destroy(world, moon.id);
     while (missing(world, moon.id) > 0) {
-      for (const spec of system) if (spec !== moon) expect(missing(world, spec.id)).toBe(0);
+      for (const spec of system) {
+        // Its planet can get a few holes, but never more than that.
+        const holes = spec === planet ? 0.04 * world.shapes[planet.id].length : 0;
+        if (spec !== moon) expect(missing(world, spec.id)).toBeLessThanOrEqual(holes);
+      }
       expect(isLost(world, moon)).toBe(false); // so its name stays
       step(world, 1 / 60);
     }
     run(world, 1);
-    expect(world.statuses[moon.id]).toBe('Healthy');
+    for (const spec of system) expect(world.statuses[spec.id]).toBe('Healthy');
   });
 
   test('a planet takes its own moons with it, and gets them back after it is rebuilt', () => {
