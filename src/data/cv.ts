@@ -6,7 +6,6 @@ export interface Project {
   name: string;
   summary: string;
   details: string;
-  hardestProblem?: string;
   link?: { text: string; url: string };
 }
 
@@ -44,7 +43,7 @@ export const cv = {
       bodyId: 'viclab',
       name: 'vicLab',
       summary: 'My Kubernetes homelab on one old gaming laptop.',
-      details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD, which reverts manual changes.',
+      details: 'Bare-metal Talos Linux, defined in Git, deployed with Argo CD.',
       link: { text: 'github.com/VictorS-UCLL/vicLab', url: 'https://github.com/VictorS-UCLL/vicLab' },
     },
     {
@@ -53,16 +52,13 @@ export const cv = {
       summary: 'IoT crash detection and GPS tracking, built by a team of six.',
       details:
         'As Integration Engineer I ran it on OpenShift, reworked the pipelines and tested the rollback runbook by deploying a broken image on purpose.',
-      hardestProblem:
-        'The device was publishing but the database was five days stale. I traced it to a missing RabbitMQ binding.',
     },
     {
       bodyId: 'dotquest',
       name: 'DotQuest',
       summary: 'An AI domain name generator for an external client, built by a team of nine.',
-      details: 'I handled QA and DevOps.',
-      hardestProblem:
-        'Availability results we couldn\'t trust. A failed check now shows "Unknown", never "Available".',
+      details:
+        "Handling QA and DevOps taught me to test a product before the client sees it, to get a whole team's work released, and to never let a failed check pass for a good result.",
     },
     {
       bodyId: 'nasa-space-apps',
