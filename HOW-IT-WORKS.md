@@ -63,7 +63,7 @@ one line when the project is done, and the loop prints the rest.
 ## The moons are skills
 
 Every skill is a small body that circles the projects where I used it. `src/data/skills.ts` is the
-only list: the page prints it, and `system.ts` makes the moons from it. A moon has pieces, a printer
+only list: the page prints it, and `moons.ts` makes the moons from it. A moon has pieces, a printer
 and a status like any other body, so almost nothing else had to change. Only two things are special:
 
 - It goes where its planet goes, also when you drag that planet away (`homeOf` in `state.ts`).
@@ -78,9 +78,15 @@ is in the way.
 A moon is one wave later than its planet, so it is rebuilt after it, without a nozzle. Its name only
 shows up close, on the outside of its orbit (`Labels.tsx`).
 
-They are photos of nine real moons, like Io and Ganymede, in the real order of size. They go around in
-pairs on opposite sides of the planet, so two moons never meet, and the outer ones are slower, as
-Kepler found (`moonsOf` in `system.ts`).
+Every planet has its real moons, with their real photos, in the real order (`REAL` in `moons.ts`). Jupiter
+has Io, Europa, Ganymede and Callisto, and Pluto has all five. The Moon and Charon have their real size
+next to their planet. The others would be too small to see there, so they are only to scale with each
+other, and the tiny ones are bigger than that. Mercury and the star have no moons, and Earth and Mars not
+enough, so the skills that are left get random ones. They are only random in `moons.ts`: every visitor
+sees the same.
+
+Moons go around in pairs on opposite sides of the planet, so two never meet, and the outer ones are
+slower, as Kepler found. Only Triton goes the wrong way round, like the real one.
 
 ## When the star goes down
 
@@ -166,7 +172,7 @@ from the star and a direction, and changes those, so every trip is a piece of a 
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
 - The logo, for the menu and the browser tab: `src/logo.svg`
-- The skills, and which projects they belong to: `src/data/skills.ts`
+- The skills, and which projects they belong to: `src/data/skills.ts`. Their moons: `src/data/moons.ts`
 - Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`.
   A project in `cv.ts` points to its body with `bodyId`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`

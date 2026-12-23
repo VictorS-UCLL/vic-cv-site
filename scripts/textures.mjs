@@ -144,25 +144,33 @@ async function moon() {
   await save('moon-slopes', await all.resize(width, height).raw().toBuffer(), width, height, 55);
 }
 
-async function pluto() {
-  const map = await pixels('pluto/pluto.jpg', 3);
+/**
+ * Fills the part of a map that nobody has photographed: everything beyond the row `edge`, to the south
+ * (1) or to the north (-1). It continues as a mirror of what is on the other side of that row, a bit
+ * darker. Further on it comes from another place, or you would see that it is a mirror.
+ */
+function continued(map, width, edge, towards) {
+  const height = width / 2;
   const ground = Buffer.from(map);
-  // It was winter in the south when the only spacecraft flew past, so the map is black there. Below 25
-  // degrees south it continues as a mirror of what is above that, a bit darker. Further down it comes
-  // from another place, or you would see that it is a mirror.
-  const edge = Math.round(HEIGHT * (0.5 + 25 / 180));
-  for (let y = edge; y < HEIGHT; y++) {
-    const down = y - edge;
-    const row = Math.round(edge - down * 0.8) * WIDTH;
-    const mix = Math.min(down / (0.08 * HEIGHT), 1);
-    const dark = 1 - (0.3 * down) / (HEIGHT - edge);
-    for (let x = 0; x < WIDTH; x++) {
-      const elsewhere = (x + Math.round(0.37 * WIDTH)) % WIDTH;
+  const end = towards === 1 ? height : -1;
+  for (let y = edge; y !== end; y += towards) {
+    const away = Math.abs(y - edge);
+    const row = Math.round(edge - towards * away * 0.8) * width;
+    const mix = Math.min(away / (0.08 * height), 1);
+    const dark = 1 - (0.3 * away) / Math.abs(end - edge);
+    for (let x = 0; x < width; x++) {
+      const elsewhere = (x + Math.round(0.37 * width)) % width;
       for (let c = 0; c < 3; c++) {
-        ground[(y * WIDTH + x) * 3 + c] = (map[(row + x) * 3 + c] * (1 - mix) + map[(row + elsewhere) * 3 + c] * mix) * dark;
+        ground[(y * width + x) * 3 + c] = (map[(row + x) * 3 + c] * (1 - mix) + map[(row + elsewhere) * 3 + c] * mix) * dark;
       }
     }
   }
+  return ground;
+}
+
+async function pluto() {
+  // It was winter in the south when the only spacecraft flew past, so the map is black below 25 degrees.
+  const ground = continued(await pixels('pluto/pluto.jpg', 3), WIDTH, Math.round(HEIGHT * (0.5 + 25 / 180)), 1);
   await save('pluto', ground, WIDTH, HEIGHT, 55);
 }
 
@@ -207,34 +215,82 @@ const asYouSeeIt = (bright, contrast) => (r, g, b) => {
 const MOONS = {
   ganymede: between([38, 31, 26], [205, 196, 184]),
   europa: between([62, 34, 22], [226, 219, 206]),
+  callisto: between([16, 12, 9], [214, 200, 180]),
   io: (r, g, b) => {
     const grey = 0.3 * r + 0.59 * g + 0.11 * b;
     return [r, g, b].map((c) => (c * 0.72 + grey * 0.28) * 0.95);
   },
   phobos: (r) => [1, 0.92, 0.84].map((tint) => ((r - 120) * 1.7 + 98) * tint),
+  deimos: (r) => [1, 0.9, 0.79].map((tint) => r * tint),
   dione: asYouSeeIt(150, 1.25),
   tethys: asYouSeeIt(165, 1.35),
   mimas: asYouSeeIt(140, 1.35),
+  rhea: asYouSeeIt(146, 1.3),
+  enceladus: asYouSeeIt(184, 1), // the whitest of all: fresh ice
   iapetus: asYouSeeIt(138, 1), // its dark side is as black as space, so no more contrast here
+  // Pinkish ice, as Voyager 2 saw it.
+  triton: (r, g, b) => asYouSeeIt(172, 1)(r, g, b).map((c, i) => c * [1.02, 0.93, 0.88][i]),
+  charon: between([20, 17, 15], [222, 214, 206]),
 };
+
+/** What to do about the parts of a map that nobody has photographed. */
+const GAPS = {
+  io: fromTheSameColumn,
+  triton: (data, width) => continued(data, width, width / 4, -1), // it was winter in the north
+  charon: async (data, width) => sharpened(continued(data, width, Math.round(0.275 * width), 1), width, [0.42, 0.22, 0.2, 0.28], 1.2),
+  callisto: (data, width) => sharpened(data, width, [0.08, 0.12, 0.45, 0.4], 1.6, 112),
+  deimos: (data, width) => sharpened(data, width, [0.12, 0.15, 0.4, 0.5], 1.2, 118),
+};
+
+/** The poles of Io are black in the map. Every column continues there with the last colour it has. */
+function fromTheSameColumn(data, width) {
+  const height = width / 2;
+  for (let x = 0; x < width; x++) {
+    for (const step of [1, -1]) {
+      const edge = step === 1 ? 0 : height - 1;
+      let y = edge;
+      while (data[(y * width + x) * 3] < 60 && Math.abs(y - edge) < height / 5) y += step;
+      y += 3 * step; // the first pixels next to the black are darker too
+      for (let gap = edge; gap !== y; gap += step) data.copy(data, (gap * width + x) * 3, (y * width + x) * 3, (y * width + x) * 3 + 3);
+    }
+  }
+  return data;
+}
+
+/**
+ * For a map that is sharp in one place and a blur in another, because the spacecraft was further away
+ * there. The blur gets fine craters from the sharp part. `sharp` says where that is: from the left, from
+ * the top, width and height, all from 0 to 1. `light` is the brightness everywhere, or leave it out to
+ * keep the light and dark areas of the map.
+ */
+async function sharpened(data, width, [left, top, wide, high], contrast, light) {
+  const height = width / 2;
+  const blurred = (pixels) => sharp(pixels, { raw: { width, height, channels: 3 } }).blur(width / 73).raw().toBuffer();
+  const slow = await blurred(data);
+  const crater = data.map((value, i) => clamp(128 + value - slow[i]));
+  const rough = await blurred(crater.map((value) => Math.abs(value - 128) * 4));
+  // Back and forth through the sharp part, so no seams show.
+  const there = (part, size) => (1 - Math.abs(((part / size) % 2) - 1)) * size;
+  const at = (x, y) => (Math.round((top + there(y / height, high)) * height) * width + Math.round((left + there(x / width, wide)) * width)) * 3;
+  const middle = rough[at(width * wide * 0.5, height * high * 0.5)];
+  const ground = Buffer.alloc(data.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 3;
+      const blur = clamp(1.7 - (2 * rough[i]) / middle, 1); // 0 where it is sharp, 1 where it is not
+      const fine = (crater[i] - 128) * (1 - blur) + (crater[at(x, y)] - 128) * blur;
+      ground.fill(clamp((light ?? slow[i]) + contrast * fine), i, i + 3);
+    }
+  }
+  return ground;
+}
 
 /** The moons are small on the screen, so small pictures are enough. */
 async function moons() {
-  const [width, height] = [1024, 512];
   for (const [name, paint] of Object.entries(MOONS)) {
-    const data = await pixels(`${name}/${name}.jpg`, 3, width, height);
-    // Nobody has photographed the poles of Io, and they are black in the map. Every column
-    // continues there with the last colour it has.
-    for (let x = 0; name === 'io' && x < width; x++) {
-      for (const step of [1, -1]) {
-        const edge = step === 1 ? 0 : height - 1;
-        let y = edge;
-        while (data[(y * width + x) * 3] < 60 && Math.abs(y - edge) < height / 5) y += step;
-        y += 3 * step; // the first pixels next to the black are darker too
-        for (let gap = edge; gap !== y; gap += step) data.copy(data, (gap * width + x) * 3, (y * width + x) * 3, (y * width + x) * 3 + 3);
-      }
-    }
-    await save(name, repaint(data, paint), width, height, 58);
+    const width = name === 'phobos' || name === 'deimos' ? 512 : 1024;
+    const data = await pixels(`${name}/${name}.jpg`, 3, width, width / 2);
+    await save(name, repaint((await GAPS[name]?.(data, width)) ?? data, paint), width, width / 2, 50);
   }
 }
 

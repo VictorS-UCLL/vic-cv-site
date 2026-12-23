@@ -4,7 +4,10 @@ import { tellProgress } from './pageHooks';
 import { MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
 const planets = ['mercury', 'earth', 'earth-extra', 'mars', 'mars-slopes', 'jupiter', 'saturn', 'saturn-rings', 'neptune', 'pluto'] as const;
-const moons = ['moon', 'moon-slopes', 'phobos', 'io', 'europa', 'ganymede', 'mimas', 'tethys', 'dione', 'iapetus'] as const;
+const moons = [
+  ...['moon', 'moon-slopes', 'phobos', 'deimos', 'io', 'europa', 'ganymede', 'callisto'],
+  ...['mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'iapetus', 'triton', 'charon'],
+] as const;
 const names = ['sky', ...planets, ...moons] as const;
 export type TextureName = (typeof names)[number];
 export type Textures = Record<TextureName, Texture>;
@@ -33,7 +36,7 @@ async function load(name: TextureName, size: string): Promise<Texture> {
 
 let loading: Promise<Textures> | undefined;
 
-/** Loads everything once. A small screen gets small pictures: about 1.3 MB instead of 7. */
+/** Loads everything once. A small screen gets small pictures: about 0.6 MB instead of 3.3. */
 export function loadTextures(): Promise<Textures> {
   if (loading) return loading;
   const size = matchMedia('(max-width: 60rem)').matches ? '-small' : '';

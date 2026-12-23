@@ -19,8 +19,10 @@ of the page has to stay: two of the licences ask for it.
 | `neptune` | [2k Neptune](https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_2k_neptune.jpg) | Solar System Scope | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `mars-slopes` | [MOLA heights, megt90n000eb](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) | NASA | Public domain |
 | `moon`, `moon-slopes` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | NASA's Scientific Visualization Studio | Public domain |
-| `ganymede`, `europa`, `io`, `phobos` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) | NASA | Public domain |
-| `dione`, `iapetus`, `mimas`, `tethys` | Cassini color maps [PIA18434](https://photojournal.jpl.nasa.gov/catalog/PIA18434), [PIA18436](https://photojournal.jpl.nasa.gov/catalog/PIA18436), [PIA18437](https://photojournal.jpl.nasa.gov/catalog/PIA18437), [PIA18439](https://photojournal.jpl.nasa.gov/catalog/PIA18439) | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute | Public domain |
+| `callisto`, `deimos`, `europa`, `ganymede`, `io`, `phobos` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) | NASA | Public domain |
+| `dione`, `enceladus`, `iapetus`, `mimas`, `rhea`, `tethys` | Cassini color maps [PIA18434](https://photojournal.jpl.nasa.gov/catalog/PIA18434), [PIA18435](https://photojournal.jpl.nasa.gov/catalog/PIA18435), [PIA18436](https://photojournal.jpl.nasa.gov/catalog/PIA18436), [PIA18437](https://photojournal.jpl.nasa.gov/catalog/PIA18437), [PIA18438](https://photojournal.jpl.nasa.gov/catalog/PIA18438), [PIA18439](https://photojournal.jpl.nasa.gov/catalog/PIA18439) | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute | Public domain |
+| `triton` | Voyager 2 color map [PIA18668](https://photojournal.jpl.nasa.gov/catalog/PIA18668) | NASA/JPL-Caltech/Lunar and Planetary Institute | Public domain |
+| `charon` | New Horizons map [PIA19866](https://photojournal.jpl.nasa.gov/catalog/PIA19866) | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute | Public domain |
 | `loading-star`, `loading-nozzle` | Taken in the scene of this site itself, for the loading screen | | |
 | `icon-jupiter`, `icon-saturn`, `icon-*-unfinished` | Taken in the scene of this site itself | | |
 | `icon-*` | The others are small views of the files above. The star is worked out by the script | | |

@@ -47,7 +47,17 @@ const relief = (brightness: number) => /* glsl */ `
 `;
 
 /** Only the photo. The craters in it already have their own shadows. */
-const photo = (name: TextureName): Look => ({ maps: [name], tilt: 0, facing: 0, day: 0, paint: 'diffuseColor.rgb = groundHere * 1.5;' });
+const photo = (name: TextureName, brightness = 1.5): Look => ({
+  maps: [name],
+  tilt: 0,
+  facing: 0,
+  day: 0,
+  paint: `diffuseColor.rgb = groundHere * ${brightness.toFixed(2)};`,
+});
+
+/** Nobody has a map of the smallest moons. So their shape and brightness are real, and the craters are
+    those of Mimas. */
+const unmapped = (stretch: Look['stretch'], brightness: number): Look => ({ ...photo('mimas', brightness), stretch });
 
 const LOOKS: Record<SurfaceName, Look> = {
   earth: {
@@ -88,15 +98,37 @@ const LOOKS: Record<SurfaceName, Look> = {
     `,
   },
   neptune: { maps: ['neptune'], tilt: 28.3, facing: 0, day: 240, paint: 'diffuseColor.rgb = groundHere;' },
-  ganymede: photo('ganymede'),
   io: photo('io'),
   europa: photo('europa'),
-  iapetus: photo('iapetus'),
-  dione: photo('dione'),
-  tethys: photo('tethys'),
+  ganymede: photo('ganymede'),
+  callisto: photo('callisto'),
   mimas: photo('mimas'),
+  enceladus: photo('enceladus'),
+  tethys: photo('tethys'),
+  dione: photo('dione'),
+  rhea: photo('rhea'),
+  iapetus: photo('iapetus'),
+  // All your eyes would see of it is haze, a bit darker around the north pole.
+  titan: {
+    tilt: 0,
+    facing: 0,
+    day: 0,
+    paint: 'diffuseColor.rgb = mix(vec3(0.6, 0.4, 0.13), vec3(0.4, 0.24, 0.08), smoothstep(0.45, 0.95, onGlobe.y));',
+  },
+  triton: photo('triton'),
+  proteus: unmapped([1.04, 0.96, 1], 0.6), // as dark as soot
+  // Its north pole is red: that is gas from Pluto, which froze there.
+  charon: {
+    ...photo('charon'),
+    paint: 'diffuseColor.rgb = groundHere * 1.5 * mix(vec3(1.0), vec3(1.5, 0.86, 0.72), smoothstep(0.55, 0.9, onGlobe.y));',
+  },
+  styx: unmapped([0.86, 0.76, 1.52], 1.8),
+  nix: unmapped([0.89, 0.84, 1.34], 1.6),
+  kerberos: unmapped([0.83, 0.75, 1.58], 1.6),
+  hydra: unmapped([0.94, 0.8, 1.33], 2.2), // clean ice
   // The real one is 26 by 23 by 18 km. It is too light to pull itself into a ball.
   phobos: { ...photo('phobos'), stretch: [1.03, 0.82, 1.17] },
+  deimos: { ...photo('deimos'), stretch: [0.97, 0.82, 1.26] },
   star: {
     tilt: 7,
     facing: 0,
