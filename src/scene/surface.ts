@@ -35,6 +35,11 @@ interface Look {
   day: number;
   /** How long it is in every direction, for one that isn't round. The last one points to its planet. */
   stretch?: [number, number, number];
+  /** How lumpy it is, for one that isn't round either. 0 is smooth. */
+  lumps?: number;
+  /** For a moon: how light it is, and how deep its craters are. */
+  brightness?: number;
+  craters?: number;
   /** GLSL that sets the colour of the outside and which way it faces. */
   paint: string;
 }
@@ -46,18 +51,32 @@ const relief = (brightness: number) => /* glsl */ `
   facing = normalize(outwards - (east * slope.x + north * slope.y) * 1.15);
 `;
 
-/** Only the photo. The craters in it already have their own shadows. */
-const photo = (name: TextureName, brightness = 1.5): Look => ({
+/**
+ * For a moon there is only a photo. So what is light in it is taken for high ground, and what is dark
+ * for low ground. That isn't quite true, but then the light falls into the craters, and without it a
+ * moon looks like a photo on a ball. The steps aside are one pixel on the screen.
+ *
+ * All moons share this one program. The graphics card needs time to prepare each different one.
+ */
+const photo = (name: TextureName, brightness = 1.5, craters = 2.6): Look => ({
   maps: [name],
   tilt: 0,
   facing: 0,
   day: 0,
-  paint: `diffuseColor.rgb = groundHere * ${brightness.toFixed(2)};`,
+  brightness,
+  craters,
+  paint: /* glsl */ `
+    vec2 aside = vec2(max(fwidth(where.y) * 0.7, 0.001), 0.0);
+    float toEast = texture2D(groundMap, where + aside.xy).g - texture2D(groundMap, where - aside.xy).g;
+    float toNorth = texture2D(groundMap, where - aside.yx).g - texture2D(groundMap, where + aside.yx).g;
+    facing = normalize(facing - (east * toEast + north * toNorth) * craters / (groundHere.g + 0.25));
+    diffuseColor.rgb = groundHere * brightness;
+  `,
 });
 
 /** Nobody has a map of the smallest moons. So their shape and brightness are real, and the craters are
     those of Mimas. */
-const unmapped = (stretch: Look['stretch'], brightness: number): Look => ({ ...photo('mimas', brightness), stretch });
+const unmapped = (stretch: Look['stretch'], lumps: number, brightness: number): Look => ({ ...photo('mimas', brightness), stretch, lumps });
 
 const LOOKS: Record<SurfaceName, Look> = {
   earth: {
@@ -98,9 +117,9 @@ const LOOKS: Record<SurfaceName, Look> = {
     `,
   },
   neptune: { maps: ['neptune'], tilt: 28.3, facing: 0, day: 240, paint: 'diffuseColor.rgb = groundHere;' },
-  io: photo('io'),
-  europa: photo('europa'),
-  ganymede: photo('ganymede'),
+  io: photo('io', 1.5, 0.5), // covered in lava, so it has no craters
+  europa: photo('europa', 1.5, 0.5), // the smoothest of all
+  ganymede: photo('ganymede', 1.5, 1.2),
   callisto: photo('callisto'),
   mimas: photo('mimas'),
   enceladus: photo('enceladus'),
@@ -115,20 +134,23 @@ const LOOKS: Record<SurfaceName, Look> = {
     day: 0,
     paint: 'diffuseColor.rgb = mix(vec3(0.6, 0.4, 0.13), vec3(0.4, 0.24, 0.08), smoothstep(0.45, 0.95, onGlobe.y));',
   },
-  triton: photo('triton'),
-  proteus: unmapped([1.04, 0.96, 1], 0.6), // as dark as soot
+  triton: photo('triton', 1.5, 1.2),
+  proteus: unmapped([1.04, 0.96, 1], 0.25, 0.6), // as dark as soot
   // Its north pole is red: that is gas from Pluto, which froze there.
   charon: {
     ...photo('charon'),
-    paint: 'diffuseColor.rgb = groundHere * 1.5 * mix(vec3(1.0), vec3(1.5, 0.86, 0.72), smoothstep(0.55, 0.9, onGlobe.y));',
+    paint: photo('charon').paint + 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.5, 0.86, 0.72), smoothstep(0.55, 0.9, onGlobe.y));',
   },
-  styx: unmapped([0.86, 0.76, 1.52], 1.8),
-  nix: unmapped([0.89, 0.84, 1.34], 1.6),
-  kerberos: unmapped([0.83, 0.75, 1.58], 1.6),
-  hydra: unmapped([0.94, 0.8, 1.33], 2.2), // clean ice
+  styx: unmapped([0.86, 0.76, 1.52], 0.5, 1.8),
+  nix: unmapped([0.89, 0.84, 1.34], 0.5, 1.6),
+  kerberos: unmapped([0.83, 0.75, 1.58], 0.5, 1.6),
+  hydra: unmapped([0.94, 0.8, 1.33], 0.5, 2.2), // clean ice
   // The real one is 26 by 23 by 18 km. It is too light to pull itself into a ball.
-  phobos: { ...photo('phobos'), stretch: [1.03, 0.82, 1.17] },
-  deimos: { ...photo('deimos'), stretch: [0.97, 0.82, 1.26] },
+  phobos: { ...photo('phobos'), stretch: [1.03, 0.82, 1.17], lumps: 0.45 },
+  deimos: { ...photo('deimos'), stretch: [0.97, 0.82, 1.26], lumps: 0.45 },
+  // Not real ones, but this is what most of the small ones look like.
+  boulder: { ...photo('deimos', 0.9), stretch: [0.9, 0.95, 1.15], lumps: 0.9 },
+  rubble: { ...photo('phobos', 1.1), stretch: [1.1, 0.8, 1.1], lumps: 0.8 },
   star: {
     tilt: 7,
     facing: 0,
@@ -163,10 +185,15 @@ const BEND = /* glsl */ `
   uniform float ragged;
   uniform mat3 globe;
   uniform vec3 stretch;
+  uniform float lumps;
   ${NOISE}
-  // Everything is worked out for a perfect ball. This makes it longer or shorter at the very end,
-  // along the directions of its own map, so the shape turns together with the photo on it.
-  vec3 stretched(vec3 spot) { return transpose(globe) * (stretch * (globe * spot)); }
+  // Everything is worked out for a perfect ball. This makes it longer, shorter and lumpy at the very
+  // end, along the directions of its own map, so the shape turns together with the photo on it.
+  vec3 stretched(vec3 spot) {
+    vec3 at = globe * spot;
+    if (lumps > 0.0) at *= 1.0 + lumps * (noise(at * 1.7 / bodyRadius + 4.0) - 0.5);
+    return transpose(globe) * (stretch * at);
+  }
   #ifdef USE_INSTANCING
     attribute vec3 rest; // of each piece: height of its layer, thickness of its layer, turn
     attribute float hot; // 1 when it was just printed, 0 when it is cold
@@ -208,6 +235,23 @@ const PLACE_NORMAL = /* glsl */ `
     objectNormal = skin > 0.5 ? normalize(bend(position)) : normal.x * outward + vec3(0.0, normal.y, 0.0) + normal.z * onward;
   #endif
   objectNormal = normalize(transpose(globe) * (globe * objectNormal / stretch));
+  #ifdef USE_INSTANCING
+    bool isOutside = skin > 0.5;
+    vec3 outside = bend(position);
+  #else
+    bool isOutside = true;
+    vec3 outside = position;
+  #endif
+  if (lumps > 0.0 && isOutside) {
+    // Feel around: a small step in two directions tells which way the ground leans here.
+    vec3 up = normalize(outside);
+    vec3 a = normalize(cross(up, vec3(0.36, 0.48, 0.8))) * 0.12;
+    vec3 b = cross(up, a);
+    objectNormal = normalize(cross(
+      stretched(normalize(up + a) * bodyRadius) - stretched(normalize(up - a) * bodyRadius),
+      stretched(normalize(up + b) * bodyRadius) - stretched(normalize(up - b) * bodyRadius)
+    ));
+  }
 `;
 
 const PLACE = /* glsl */ `
@@ -226,6 +270,14 @@ const PLACE = /* glsl */ `
   facingAtRest = objectNormal;
 `;
 
+const PLACE_SHADOW = /* glsl */ `
+  #ifdef USE_INSTANCING
+    vec3 transformed = stretched(bend(position));
+  #else
+    vec3 transformed = stretched(position);
+  #endif
+`;
+
 const TOOLS = /* glsl */ `
   const vec3 SUN = vec3(${SUN_DIRECTION.toArray().map((value) => value.toFixed(5))});
   const float RINGS_FROM = float(${RINGS.from});
@@ -241,6 +293,8 @@ const TOOLS = /* glsl */ `
   uniform float molten;
   uniform float scorched;
   uniform float burning;
+  uniform float brightness;
+  uniform float craters;
   uniform float time;
   ${NOISE}
 
@@ -332,6 +386,9 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     layerHeight: { value: (2 * spec.radius) / spec.layers },
     globe: { value: new Matrix3() },
     stretch: { value: new Vector3(...(look.stretch ?? [1, 1, 1])) },
+    lumps: { value: look.lumps ?? 0 },
+    brightness: { value: look.brightness ?? 1 },
+    craters: { value: look.craters ?? 0 },
     groundMap: { value: map(look.maps?.[0]) },
     extraMap: { value: map(look.maps?.[1]) },
     rockColour: { value: new Color(spec.colour) },
@@ -372,12 +429,12 @@ export function createSurface(spec: BodySpec, textures: Textures) {
   whole.customProgramCacheKey = material.customProgramCacheKey;
   whole.onBeforeCompile = build;
 
-  // Shadows are drawn by a simpler shader, which has to bend the pieces in the same way.
+  // Shadows are drawn by a simpler shader, which has to give everything the same shape.
   const shadow = new MeshDepthMaterial();
   shadow.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const vertex = insert(shader.vertexShader, 'common', `#include <common>\n${BEND}`);
-    shader.vertexShader = insert(vertex, 'begin_vertex', 'vec3 transformed = stretched(bend(position));');
+    shader.vertexShader = insert(vertex, 'begin_vertex', PLACE_SHADOW);
   };
 
   const radians = Math.PI / 180;

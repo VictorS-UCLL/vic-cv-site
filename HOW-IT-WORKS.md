@@ -81,8 +81,8 @@ shows up close, on the outside of its orbit (`Labels.tsx`).
 Every planet has its real moons, with their real photos, in the real order (`REAL` in `moons.ts`). Jupiter
 has Io, Europa, Ganymede and Callisto, and Pluto has all five. The Moon and Charon have their real size
 next to their planet. The others would be too small to see there, so they are only to scale with each
-other, and the tiny ones are bigger than that. Mercury and the star have no moons, and Earth and Mars not
-enough, so the skills that are left get random ones. They are only random in `moons.ts`: every visitor
+other, and the tiny ones are bigger than that. Mercury has no moons, and Earth and Mars not enough, so the
+skills that are left get random ones. The star never has any: whatever circles a star is a planet. They are only random in `moons.ts`: every visitor
 sees the same.
 
 Moons go around in pairs on opposite sides of the planet, so two never meet, and the outer ones are
@@ -144,6 +144,9 @@ of the sky its light really came, and shows that part.
 without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. Then the graphics card has to
 prepare. It does that in the background (`Studio` in `Lights.tsx`), and the scene stays hidden until it is
 done.
+
+There is one light with shadows. They only cover the planet you are looking at, so they are fine enough to
+glide (`MainLight` in `Lights.tsx`).
 
 `quality.ts` keeps an eye on how long the frames take. When a computer can't keep up, it draws fewer
 pixels, step by step, and in the end no shadows. If a step doesn't help, it takes it back.

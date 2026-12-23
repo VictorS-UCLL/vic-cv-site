@@ -136,8 +136,12 @@ const starAndPlanets: BodySpec[] = [
   },
 ];
 
-export const system: BodySpec[] = [...starAndPlanets, ...starAndPlanets.flatMap(moonsOf)];
+// Only planets have moons. Whatever circles the star is a planet.
+export const system: BodySpec[] = [...starAndPlanets, ...starAndPlanets.filter(({ orbit }) => orbit).flatMap(moonsOf)];
 
-/** How far from the middle of a body its outermost moon gets. */
-export const moonReach = (bodyId: string) =>
-  Math.max(...system.filter(({ moonOf }) => moonOf === bodyId).map((moon) => moon.orbit!.radius + moon.radius));
+/** How far from the middle of a body its outermost moon gets. The star has none, so there it is the glow. */
+export function moonReach(bodyId: string): number {
+  const moons = system.filter(({ moonOf }) => moonOf === bodyId);
+  if (moons.length === 0) return 1.6 * system.find(({ id }) => id === bodyId)!.radius;
+  return Math.max(...moons.map((moon) => moon.orbit!.radius + moon.radius));
+}

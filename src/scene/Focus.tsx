@@ -30,15 +30,10 @@ export function Focus({ world, lookAt, faded }: { world: World; lookAt: string |
       return { id, x: ((spot.x + 1) / 2) * size.width, y, radius: Math.abs(y - ((1 - edge.y) / 2) * size.height) };
     };
 
-    const star = system.find((spec) => spec.orbit === null)!;
     // During an outage everything falls into the black hole, and that is worth seeing.
     if (lookAt && !world.actual.blackHole) {
       const planets = system.filter((spec) => spec.orbit && !spec.moonOf && spec.id !== lookAt);
-      const moonsOfStar = system.filter((spec) => spec.moonOf === star.id && lookAt !== star.id);
-      const others = [
-        ...planets.map((spec) => circle(spec.id, moonReach(spec.id))),
-        ...moonsOfStar.map((spec) => circle(spec.id, spec.radius)),
-      ];
+      const others = planets.map((spec) => circle(spec.id, moonReach(spec.id)));
       gone.current = inTheWay(circle(lookAt, moonReach(lookAt)), others, gone.current);
     } else {
       gone.current.clear();

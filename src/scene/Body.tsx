@@ -183,7 +183,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
   return (
     <>
       <group ref={group}>
-        <mesh ref={whole} material={surface.whole} castShadow receiveShadow>
+        <mesh ref={whole} material={surface.whole} customDepthMaterial={surface.shadow} castShadow receiveShadow>
           <sphereGeometry args={spec.moonOf ? [spec.radius, 48, 32] : [spec.radius, 128, 96]} />
         </mesh>
         {/* An invisible ball catches the clicks. It is exactly as big as the body, so the meteor

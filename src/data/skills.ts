@@ -14,8 +14,8 @@ export const skillGroups: { name: string; skills: Skill[] }[] = [
       { name: 'Kubernetes', usedIn: ['viclab', 'cloud-ops', 'leuven-airlines'] },
       { name: 'OpenShift (OKD)', usedIn: ['leuven-airlines', 'dotquest'] },
       { name: 'Docker', usedIn: ['junior-workplace'] },
-      { name: 'Talos Linux', usedIn: ['viclab'] },
-      { name: 'Linux', usedIn: ['viclab'] },
+      { name: 'Talos Linux', usedIn: ['viclab', 'cloud-ops'] },
+      { name: 'Linux', usedIn: ['viclab', 'cloud-ops'] },
     ],
   },
   {

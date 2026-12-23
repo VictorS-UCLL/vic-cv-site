@@ -125,7 +125,7 @@ export default function Scene() {
           <Simulation world={world} onChange={setStatuses} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} viewer={viewer} />
           <Focus world={world} lookAt={lookAt} faded={faded} />
-          <Lights world={world} onReady={isReady} onSharpness={setSharpness} />
+          <Lights world={world} lookAt={lookAt} onReady={isReady} onSharpness={setSharpness} />
           <Sky world={world} sky={textures.sky} faded={faded} />
           <Corona world={world} calm={calm} />
           {system.map((spec) => (

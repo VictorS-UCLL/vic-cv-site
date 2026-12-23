@@ -11,7 +11,7 @@ export type MoonName =
   | 'titan' | 'rhea' | 'iapetus' | SpareName
   | 'triton' | 'proteus'
   | 'charon' | 'styx' | 'nix' | 'kerberos' | 'hydra';
-type SpareName = 'mimas' | 'enceladus' | 'tethys' | 'dione';
+type SpareName = 'mimas' | 'enceladus' | 'tethys' | 'dione' | 'boulder' | 'rubble';
 
 interface Moon {
   surface: MoonName;
@@ -72,8 +72,9 @@ const REAL: Partial<Record<SurfaceName, { radius: number; moons: Moon[] }>> = {
   },
 };
 
-/** What the random ones look like: icy moons of Saturn, because grey with craters fits everywhere. */
-const SPARE: MoonName[] = ['mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'iapetus'];
+/** What the random ones look like: icy moons of Saturn, because grey with craters fits everywhere, and
+    two rocks. */
+const SPARE: MoonName[] = ['mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'iapetus', 'boulder', 'rubble'];
 
 /** The smallest moon you can still see and click. */
 const SMALLEST = 0.055;

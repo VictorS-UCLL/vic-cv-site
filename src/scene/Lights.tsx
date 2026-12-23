@@ -8,10 +8,12 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Scene as Room,
+  Vector3,
   type DirectionalLight,
   type PointLight,
 } from 'three';
-import { system } from '../data/system';
+import { moonReach, system } from '../data/system';
+import type { Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
@@ -20,6 +22,8 @@ import { SUN } from './sun';
 
 interface Props {
   world: World;
+  /** The body you see up close, or null when you see everything. */
+  lookAt: string | null;
   /** The graphics card is done preparing. */
   onReady: () => void;
   /** The picture has to get this sharp from now on, to keep up. */
@@ -27,72 +31,77 @@ interface Props {
 }
 
 /** One strong light, as in space, the red star itself, and panels for the metal to reflect. */
-export function Lights({ world, onReady, onSharpness }: Props) {
+export function Lights({ world, lookAt, onReady, onSharpness }: Props) {
   return (
     <>
       <Studio onReady={onReady} />
-      <MainLight world={world} onSharpness={onSharpness} />
+      <MainLight world={world} lookAt={lookAt} onSharpness={onSharpness} />
       <StarLight world={world} />
     </>
   );
 }
 
-/** Shadows are redrawn this often while the planets only drift along. */
-const CALM_SHADOW_SECONDS = 0.12;
+/** How far from the star the shadows have to reach to cover all orbits. */
+const ALL_ORBITS = 21;
+/** Higher moves the shadows to another planet faster. */
+const MOVE_SPEED = 4;
 
 /**
- * The main light, and the only one with shadows: they mean drawing the whole scene once more. So it
- * only does that on every frame while something is flying or being printed. It also watches how long
- * the frames take, and makes the picture simpler when the computer can't keep up. See quality.ts.
+ * The main light, and the only one with shadows. For those, the graphics card first takes a picture of
+ * the scene from the side of the light: whatever is not on it is in the shadow. That picture has a
+ * fixed number of pixels. So when you look at one planet, it only shows that planet and its moons. Then
+ * the edges are fine, and a shadow glides instead of going from pixel to pixel.
+ *
+ * It also watches how long the frames take, and makes the picture simpler when the computer can't keep
+ * up. See quality.ts.
  */
-function MainLight({ world, onSharpness }: Pick<Props, 'world' | 'onSharpness'>) {
+function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
   const light = useRef<DirectionalLight>(null);
-  const lastDrawn = useRef(0);
   const [judge] = useState(() => new Judge(devicePixelRatio));
+  /** The middle of the part with shadows, and how far it reaches. */
+  const area = useRef({ middle: new Vector3(), reach: ALL_ORBITS });
 
   useFrame((_, elapsed) => {
     if (!light.current) return;
-    const { shadow } = light.current;
+    const { shadow, position, target } = light.current;
     if (judge.watch(elapsed)) onSharpness(STEPS[judge.step].sharpness);
     const { shadows } = STEPS[judge.step];
     // Switching them off for real would mean preparing every material again.
     shadow.intensity = shadows ? 1 : 0;
+    shadow.autoUpdate = shadows;
 
-    const { time, meteors } = world.actual;
-    const isBusy =
-      meteors.length > 0 ||
-      Object.values(world.actual.bodies).some(
-        // Work on an unfinished planet never stops, so that doesn't count.
-        ({ debris, held, printer, placedAt }) => debris.length > 0 || held || (printer.lowered > 0 && placedAt.includes(null)),
-      );
-    shadow.autoUpdate = false;
-    if (shadows && (isBusy || time - lastDrawn.current > CALM_SHADOW_SECONDS)) {
-      shadow.needsUpdate = true;
-      lastDrawn.current = time;
-    }
+    const now = area.current;
+    const part = 1 - Math.exp(-MOVE_SPEED * Math.min(elapsed, 0.1));
+    goal.set(...(lookAt ? world.actual.bodies[lookAt].position : CENTRE));
+    now.middle.lerp(goal, part);
+    now.reach += ((lookAt ? 1.3 * moonReach(lookAt) : ALL_ORBITS) - now.reach) * part;
+    target.position.copy(now.middle);
+    target.updateMatrixWorld();
+    position.set(...SUN).add(now.middle); // so the light always comes from the same direction
+    const { camera } = shadow;
+    [camera.left, camera.right, camera.bottom, camera.top] = [-now.reach, now.reach, -now.reach, now.reach];
+    camera.updateProjectionMatrix();
+    // Looks for shadows a bit above the ground, or the ground would be in its own shadow.
+    shadow.normalBias = 0.0024 * now.reach;
   });
 
   return (
     <directionalLight
       ref={light}
-      // The box around it is just big enough for all orbits. It sees them from the side, so they
-      // take up less height than width.
       position={SUN}
       intensity={3.4}
       color="#FFFAF4"
       castShadow
       shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-21}
-      shadow-camera-right={21}
-      shadow-camera-top={14.5}
-      shadow-camera-bottom={-14.5}
       shadow-camera-near={1}
-      shadow-camera-far={52}
-      shadow-radius={3}
-      shadow-normalBias={0.05}
+      shadow-camera-far={56}
+      shadow-radius={5}
     />
   );
 }
+
+const CENTRE: Vec3 = [0, 0, 0];
+const goal = new Vector3(); // made once, so there is nothing to clean up on every frame
 
 /** Light panels of the studio: position, width, height, brightness. They all face the middle. */
 const PANELS: [position: [number, number, number], width: number, height: number, brightness: number][] = [
