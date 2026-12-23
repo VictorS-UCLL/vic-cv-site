@@ -1,0 +1,186 @@
+// Turns the original space images into the files in src/textures. Only needed again when one of
+// them has to change: node scripts/textures.mjs <folder with the originals>
+// Where the originals come from is in src/textures/CREDITS.md. sharp comes along with Astro.
+
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import sharp from 'sharp';
+
+const from = process.argv[2];
+const to = 'src/textures';
+mkdirSync(to, { recursive: true });
+
+const WIDTH = 4096;
+const HEIGHT = WIDTH / 2;
+const clamp = (value, max = 255) => Math.min(Math.max(value, 0), max);
+
+/** All pixels of an image, as plain numbers. */
+const pixels = (file, channels, width = WIDTH, height = HEIGHT) => {
+  const image = sharp(`${from}/${file}`).resize(width, height, { fit: 'fill' });
+  return (channels === 1 ? image.toColourspace('b-w') : image.toColourspace('srgb')).removeAlpha().raw().toBuffer();
+};
+
+/** Writes a big version, and a small one for phones. */
+async function save(name, data, width, height, quality) {
+  // 4:4:4 keeps the three channels at full detail. That matters when they aren't colours.
+  const image = () => sharp(data, { raw: { width, height, channels: 3 } });
+  const settings = { quality, chromaSubsampling: '4:4:4', effort: 5 };
+  await image().avif(settings).toFile(`${to}/${name}.avif`);
+  await image().resize(Math.round(width / 2.5)).avif(settings).toFile(`${to}/${name}-small.avif`);
+  const size = (file) => `${(statSync(`${to}/${file}.avif`).size / 1024).toFixed(0)} KB`;
+  console.log(name, size(name), 'small', size(`${name}-small`));
+}
+
+/** Changes every pixel of a picture. */
+function repaint(data, paint) {
+  for (let i = 0; i < data.length; i += 3) {
+    const colour = paint(data[i], data[i + 1], data[i + 2]);
+    for (let c = 0; c < 3; c++) data[i + c] = clamp(colour[c]);
+  }
+  return data;
+}
+
+/**
+ * Which way the ground faces, worked out from how high it is. Red is the slope to the east and
+ * green the slope to the north. The light in the scene uses it, so craters get real shadows.
+ */
+function slopes(heights, metresPerStep, planetRadius, exaggerate) {
+  const metresPerPixel = (2 * Math.PI * planetRadius) / WIDTH;
+  const strength = (exaggerate * metresPerStep) / (2 * metresPerPixel);
+  const at = (x, y) => heights[clamp(y, HEIGHT - 1) * WIDTH + ((x + WIDTH) % WIDTH)];
+  const data = Buffer.alloc(WIDTH * HEIGHT * 3, 128);
+  for (let y = 0; y < HEIGHT; y++) {
+    // Towards the poles the map is stretched sideways, so a pixel is fewer metres wide there.
+    const squeeze = Math.max(Math.sin((Math.PI * (y + 0.5)) / HEIGHT), 0.08);
+    for (let x = 0; x < WIDTH; x++) {
+      const east = ((at(x + 1, y) - at(x - 1, y)) * strength) / squeeze;
+      const north = (at(x, y - 1) - at(x, y + 1)) * strength;
+      const steep = Math.hypot(east, north, 1);
+      const i = (y * WIDTH + x) * 3;
+      data[i] = clamp(Math.round(128 + (127 * east) / steep));
+      data[i + 1] = clamp(Math.round(128 + (127 * north) / steep));
+    }
+  }
+  return data;
+}
+
+/** Makes a list of 16-bit heights as big as the other maps. */
+async function resizeHeights(input, options) {
+  const data = await sharp(input, options)
+    .resize(WIDTH, HEIGHT, { fit: 'fill' })
+    .toColourspace('grey16')
+    .raw({ depth: 'ushort' })
+    .toBuffer();
+  return new Uint16Array(data.buffer, data.byteOffset, data.length / 2);
+}
+
+async function sky() {
+  // Half of the sky around the middle of the Milky Way. The camera never looks at the other half.
+  const size = 3000;
+  const photo = () => sharp(`${from}/sky/eso0932a.jpg`).extract({ left: 1500, top: 0, width: size, height: size });
+  const data = await photo().raw().toBuffer();
+  // A median filter wipes out small dots and keeps the clouds, so this is the sky without stars.
+  // The thousands of faint stars are blurry when you see the photo this large, so they are
+  // turned down. The scene draws sharp ones on top.
+  const clouds = await photo().median(7).blur(1.2).raw().toBuffer();
+  for (let i = 0; i < data.length; i++) data[i] = clouds[i] + Math.max(data[i] - clouds[i], 0) * 0.4;
+  // The photo has a grey haze. Taking it off gives the black of the page.
+  const haze = 11;
+  repaint(data, (r, g, b) => {
+    const grey = (r + g + b) / 3;
+    return [r, g, b].map((c) => (c + (grey - c) * 0.18 - haze) * 1.12);
+  });
+  await save('sky', data, size, size, 58);
+}
+
+async function earth() {
+  const land = await pixels('earth/earth.jpg', 3);
+  const [clouds, night] = await Promise.all([pixels('clouds/clouds.jpg', 1), pixels('night/night.jpg', 3)]);
+  // Three black and white pictures in one file: clouds, city lights, and where the water is.
+  const extra = Buffer.alloc(land.length);
+  for (let i = 0; i < land.length; i += 3) {
+    const [r, g, b] = [land[i], land[i + 1], land[i + 2]];
+    extra[i] = clouds[i / 3];
+    // City lights are yellow. The land around them is dark blue, so blue is what tells them apart.
+    extra[i + 1] = clamp((Math.min(night[i], night[i + 1]) - 0.75 * night[i + 2] - 12) * 2.2);
+    extra[i + 2] = clamp((b - 1.15 * Math.max(r, g * 0.95)) * 12);
+  }
+  await save('earth-extra', extra, WIDTH, HEIGHT, 60);
+  repaint(land, (r, g, b) => {
+    const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    return [r, g, b].map((c) => (c + (grey - c) * 0.22) * 1.08);
+  });
+  await save('earth', land, WIDTH, HEIGHT, 62);
+}
+
+async function mars() {
+  // Darker and less orange than the original: orange is reserved for the printer.
+  const ground = repaint(await pixels('mars/mars.jpg', 3), (r, g, b) => {
+    const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    return [r * 0.5 + grey * 0.16, g * 0.34 + grey * 0.15, b * 0.46 + grey * 0.16];
+  });
+  await save('mars', ground, WIDTH, HEIGHT, 62);
+
+  // Heights in metres, as signed 16-bit numbers, from 0 to 360 degrees. The picture starts at
+  // 180, so the two halves change places.
+  const raw = readFileSync(`${from}/marsheight/megt90n000eb.img`);
+  const [width, height] = [5760, 2880];
+  const metres = new Uint16Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      metres[y * width + ((x + width / 2) % width)] = raw.readInt16BE((y * width + x) * 2) + 10000;
+    }
+  }
+  const heights = await resizeHeights(metres, { raw: { width, height, channels: 1 } });
+  await save('mars-slopes', slopes(heights, 1, 3_390_000, 8), WIDTH, HEIGHT, 55);
+}
+
+async function moon() {
+  await save('moon', await pixels('moon/moon.tif', 3), WIDTH, HEIGHT, 62);
+  const heights = await resizeHeights(`${from}/moonheight/ldem.tif`); // in steps of half a metre
+  await save('moon-slopes', slopes(heights, 0.5, 1_737_400, 2.6), WIDTH, HEIGHT, 55);
+}
+
+/** Small round pictures for the page itself, so it looks right without the 3D scene as well. */
+async function icons() {
+  const size = 112;
+  const light = [-0.55, 0.6, 0.58];
+  const draw = async (name, colourAt) => {
+    const data = Buffer.alloc(size * size * 4);
+    for (let i = 0; i < size * size; i++) {
+      const x = (((i % size) + 0.5) / size) * 2 - 1;
+      const y = 1 - ((Math.floor(i / size) + 0.5) / size) * 2;
+      const reach = Math.hypot(x, y);
+      if (reach >= 1) continue;
+      const z = Math.sqrt(1 - reach * reach);
+      const colour = colourAt(x, y, z, Math.max(x * light[0] + y * light[1] + z * light[2], 0));
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = clamp(colour[c]);
+      data[i * 4 + 3] = clamp(((1 - reach) * size) / 2, 1) * 255; // a soft edge
+    }
+    await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 86 }).toFile(`${to}/icon-${name}.webp`);
+  };
+  const [w, h] = [1024, 512];
+  for (const [name, facing] of [['earth', 12], ['mars', -62], ['moon', -8]]) {
+    const map = await sharp(`${to}/${name}.avif`).resize(w, h).raw().toBuffer();
+    await draw(name, (x, y, z, lit) => {
+      const u = Math.floor(((Math.atan2(x, z) / (2 * Math.PI) + 0.5 + facing / 360 + 1) % 1) * w);
+      const v = Math.floor((0.5 - Math.asin(y) / Math.PI) * h);
+      return [0, 1, 2].map((c) => map[(v * w + u) * 3 + c] * (0.06 + 1.5 * lit));
+    });
+  }
+  // The star has no map. Clouds of random numbers, from coarse to fine, stand in for its gas.
+  const random = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
+  const smooth = (x, y) => {
+    const [cx, cy] = [Math.floor(x), Math.floor(y)];
+    const [px, py] = [x - cx, y - cy].map((t) => t * t * (3 - 2 * t));
+    const row = (r) => random(cx, r) * (1 - px) + random(cx + 1, r) * px;
+    return row(cy) * (1 - py) + row(cy + 1) * py;
+  };
+  await draw('star', (x, y, z) => {
+    const gas = 0.5 * smooth(x * 4 + 9, y * 4 + 5) + 0.3 * smooth(x * 9, y * 9) + 0.2 * smooth(x * 21, y * 21);
+    const bright = Math.min(Math.max((gas - 0.22) * 1.9, 0), 1) * (0.35 + 0.65 * z ** 0.6);
+    return [70 + 200 * bright ** 0.7, 8 + 120 * bright ** 2.4, 6 + 95 * bright ** 2.6];
+  });
+}
+
+if (!process.argv.includes("--icons")) await Promise.all([sky(), earth(), mars(), moon()]);
+await icons();
