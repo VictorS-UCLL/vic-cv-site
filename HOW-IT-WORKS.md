@@ -53,6 +53,19 @@ that is gone. A planet that hits another one on the way breaks both. The star is
 How hard counts as hard is decided by the page (`throwing.ts`), because it depends on your screen:
 fast enough to cross it within a second.
 
+## The moons are skills
+
+Every skill is a small body that circles the projects where I used it. `src/data/skills.ts` is the
+only list: the page prints it, and `system.ts` makes the moons from it. A moon has pieces, a printer
+and a status like any other body, so almost nothing else had to change. Only two things are special:
+
+- It goes where its planet goes, also when you drag that planet away (`homeOf` in `state.ts`).
+- When its planet has no pieces left, it breaks up too (`loseMoons` in `impact.ts`). That looks at
+  what is there, not at what happened, so one rule covers a meteor, a throw and the black hole.
+
+A moon is one wave later than its planet, so it is rebuilt after it. Its name only shows up close, on
+the outside of its orbit (`Labels.tsx`).
+
 ## When the star goes down
 
 Hit the star and it explodes, leaves a black hole, and every planet is swallowed. All of that is
@@ -60,9 +73,11 @@ damage, and it lives in `blackHole.ts`. The rebuild is the same loop as always. 
 about when a body may be printed, and it checks them on every tick instead of using a timer:
 
 1. The space is clear: none of its debris is still flying, and there is no black hole.
-2. Every body in a lower wave is healthy. The star is wave 0, the planets are wave 1.
+2. Every body in a lower wave is healthy. The star is wave 0, the planets are wave 1, and their
+   moons are wave 2.
 
-A body that is completely gone has no name on the screen until its own rebuild starts (`isLost`).
+A body that went down together with the one it circles has no name on the screen until its own
+rebuild starts (`isLost`).
 
 **One simplification to know about.** The real Argo CD runs inside the cluster, so if the laptop
 dies, the loop dies with it. I would reinstall Talos and run the bootstrap script, and only then
@@ -119,6 +134,7 @@ for less motion, there is no camera flight, and the planets stand still. Smashin
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
+- The skills, and which projects they belong to: `src/data/skills.ts`
 - Add or resize a body: `src/data/system.ts`. What it looks like: `LOOKS` in `src/scene/surface.ts`.
   A project in `cv.ts` points to its body with `bodyId`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
