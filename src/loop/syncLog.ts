@@ -13,12 +13,13 @@ export interface LogLine {
 }
 
 function describe(report: BodyReport): string {
-  const { status, inPlace, total, layer, layers, waitingFor } = report;
+  const { status, inPlace, total, layer, layers, drift, waitingFor } = report;
+  if (drift > 0) return `${drift.toFixed(2)} off its orbit${status === 'Progressing' ? ', moving back' : ''}`;
   if (status === 'OutOfSync') {
-    return `${total - inPlace} of ${total} pieces missing${waitingFor ? `, waiting for ${waitingFor}` : ''}`;
+    return `${total - inPlace}/${total} pieces missing${waitingFor ? `, waiting for ${waitingFor}` : ''}`;
   }
-  if (status === 'Progressing') return `layer ${layer} of ${layers}, ${inPlace} of ${total} pieces in place`;
-  return `${inPlace} of ${total} pieces in place`;
+  if (status === 'Progressing') return `layer ${layer}/${layers}, ${inPlace}/${total} pieces`;
+  return `${inPlace}/${total} pieces in place`;
 }
 
 /**

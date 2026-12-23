@@ -1,0 +1,101 @@
+// WHERE THE BODIES ARE. Left alone, a planet coasts along its orbit. In Explore mode you can drag
+// it away. The loop then sees that it is not where it should be and asks for it to be moved back,
+// the way Argo CD undoes a change that somebody made by hand.
+
+import type { BodySpec } from '../data/system';
+import { fallInwards } from './blackHole';
+import { hasPieces, orbitPosition } from './state';
+import { add, distance, length, scale, subtract, unit, type Vec3 } from './vec';
+import type { World } from './world';
+
+/** Fast while it is far away and slow at the end, so it settles instead of stopping dead. */
+const RETURN_SPEED = 1.6;
+const SLOWEST_RETURN = 0.25;
+/** You can drag a planet this far from the star. Further out it would leave the picture. */
+const FURTHEST = 7.5;
+
+export function moveBodies(world: World, dt: number): void {
+  const { actual, desired } = world;
+  const pull = actual.blackHole?.pull ?? 0;
+
+  for (const spec of desired) {
+    const body = actual.bodies[spec.id];
+    const orbit = orbitPosition(spec, actual.time);
+
+    if (!hasPieces(body)) {
+      // Completely gone, so there is nothing to move. It will be printed where it belongs.
+      body.position = orbit;
+      body.held = false;
+    } else if (pull > 0) {
+      body.position = fallInwards(body.position, pull, dt);
+    } else if (body.held) {
+      body.position = pushClear(world, spec, body.position); // another planet may come by
+    } else {
+      const coasting = subtract(orbit, orbitPosition(spec, actual.time - dt));
+      body.position = add(body.position, coasting);
+      if (!body.sentTo) continue;
+      // The loop looks 20 times a second, frames come more often. Its target coasts along.
+      body.sentTo = add(body.sentTo, coasting);
+      body.position = pushClear(world, spec, stepBack(body.position, body.sentTo, dt));
+    }
+  }
+}
+
+/**
+ * One frame of the way back. It does not fly straight home, because the star could be in the way.
+ * Like a spacecraft it first moves out or in to its own orbit, and then follows that orbit.
+ */
+function stepBack([x, , z]: Vec3, to: Vec3, dt: number): Vec3 {
+  const radius = Math.hypot(x, z);
+  const angle = Math.atan2(z, x);
+  const outwards = length(to) - radius;
+  const turn = Math.atan2(to[2], to[0]) - angle;
+  const around = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
+
+  const left = Math.abs(outwards) + Math.abs(around) * length(to);
+  const reach = Math.max(left * RETURN_SPEED, SLOWEST_RETURN) * dt;
+  if (reach >= left) return to;
+
+  // The closer it is to its orbit, the more of its speed goes into following it.
+  const onOrbit = Math.max(1 - Math.abs(outwards) / 0.6, 0);
+  const nextRadius = radius + Math.sign(outwards) * Math.min(reach, Math.abs(outwards));
+  const nextAngle = angle + Math.sign(around) * Math.min((reach * onOrbit) / radius, Math.abs(around));
+  return [Math.cos(nextAngle) * nextRadius, 0, Math.sin(nextAngle) * nextRadius];
+}
+
+/** Puts a planet somewhere by hand and keeps it there until `releaseBody`. */
+export function holdBody(world: World, bodyId: string, to: Vec3): void {
+  const spec = world.desired.find((candidate) => candidate.id === bodyId);
+  const body = world.actual.bodies[bodyId];
+  if (!spec?.orbit || !hasPieces(body) || world.actual.blackHole) return;
+
+  const flat: Vec3 = [to[0], 0, to[2]]; // everything moves in one plane, like the orbits
+  const tooFar = length(flat) > FURTHEST;
+  body.held = true;
+  body.position = pushClear(world, spec, tooFar ? scale(unit(flat), FURTHEST) : flat);
+}
+
+export function releaseBody(world: World, bodyId: string): void {
+  world.actual.bodies[bodyId].held = false; // the loop takes it from here
+}
+
+/**
+ * Two bodies are never in the same place. A planet that would overlap another one is pushed out
+ * of it, a bit off-centre, so that it slides around instead of getting stuck.
+ */
+function pushClear(world: World, spec: BodySpec, position: Vec3): Vec3 {
+  let clear = position;
+  // Being pushed out of one body can mean being pushed into the next, so go round a few times.
+  for (let round = 0; round < 8; round++) {
+    const before = clear;
+    for (const other of world.desired) {
+      const body = world.actual.bodies[other.id];
+      const apart = spec.radius + other.radius + 0.02;
+      if (other.id === spec.id || !hasPieces(body) || distance(clear, body.position) >= apart) continue;
+      const [x, , z] = unit(subtract(clear, body.position));
+      clear = add(body.position, scale(unit([x - 0.1 * z, 0, z + 0.1 * x]), apart));
+    }
+    if (clear === before) break;
+  }
+  return clear;
+}

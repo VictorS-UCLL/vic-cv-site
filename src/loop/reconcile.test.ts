@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BodySpec } from '../data/system';
 import { reconcile } from './reconcile';
-import { createActualState, type Chunk } from './state';
+import { createActualState, orbitPosition, type Chunk } from './state';
 
 // 10 layers of 8 wedges and 3 rings: 24 pieces per layer, 240 in total.
 const planet: BodySpec = {
@@ -20,6 +20,7 @@ const star: BodySpec = { ...planet, id: 'star', name: 'Star', wave: 0, orbit: nu
 function damaged(missing: { planet?: number[]; star?: number[] }) {
   const actual = createActualState([star, planet]);
   actual.time = 100;
+  actual.bodies.planet.position = orbitPosition(planet, actual.time);
   for (const [id, pieces] of Object.entries(missing)) {
     for (const piece of pieces) actual.bodies[id].placedAt[piece] = null;
   }
@@ -39,7 +40,7 @@ describe('one body', () => {
 
   test('prints the lowest missing layer first', () => {
     const result = run(damaged({ planet: [200, 100, 60] }));
-    expect(result.actions[0].piece).toBe(60);
+    expect(result.actions[0]).toMatchObject({ type: 'print', piece: 60 });
     expect(result.planet).toMatchObject({ status: 'Progressing', layer: 3 });
   });
 
@@ -65,7 +66,7 @@ describe('one body', () => {
     expect(run(actual).planet).toMatchObject({ status: 'OutOfSync', inPlace: 238 });
 
     actual.bodies.planet.debris = [];
-    expect(run(actual).actions.map((action) => action.piece)).toEqual([5, 6]);
+    expect(run(actual).actions).toMatchObject([{ piece: 5 }, { piece: 6 }]);
   });
 
   test('is Synced while the last pieces are hot, then Healthy', () => {
@@ -73,6 +74,7 @@ describe('one body', () => {
     actual.bodies.planet.placedAt[239] = actual.time - 0.1;
     expect(run(actual).planet.status).toBe('Synced');
     actual.time += 1;
+    actual.bodies.planet.position = orbitPosition(planet, actual.time);
     expect(run(actual).planet.status).toBe('Healthy');
   });
 
@@ -81,6 +83,35 @@ describe('one body', () => {
     const before = structuredClone(actual);
     run(actual);
     expect(actual).toEqual(before);
+  });
+});
+
+describe('a planet that is off its orbit', () => {
+  /** Moves the planet 2 to the right of where it should be. */
+  function dragged(missing: number[] = []) {
+    const actual = damaged({ planet: missing });
+    const [x, y, z] = orbitPosition(planet, actual.time);
+    actual.bodies.planet.position = [x + 2, y, z];
+    return actual;
+  }
+
+  test('is sent to where it should be', () => {
+    const actual = dragged();
+    const result = run(actual);
+    expect(result.actions).toEqual([{ type: 'move', bodyId: 'planet', to: orbitPosition(planet, actual.time) }]);
+    expect(result.planet.status).toBe('Progressing');
+    expect(result.planet.drift).toBeCloseTo(2);
+  });
+
+  test('is only reported while somebody holds it', () => {
+    const actual = dragged();
+    actual.bodies.planet.held = true;
+    expect(run(actual).actions).toEqual([]);
+    expect(run(actual).planet.status).toBe('OutOfSync');
+  });
+
+  test('is moved back first and printed after that', () => {
+    expect(run(dragged([5])).actions.map((action) => action.type)).toEqual(['move']);
   });
 });
 

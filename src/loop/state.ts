@@ -36,6 +36,10 @@ export interface Printer {
 
 export interface BodyState {
   position: Vec3;
+  /** True while somebody is dragging it. */
+  held: boolean;
+  /** Where the loop wants it to go, or null when it is fine where it is. Replaced on every tick. */
+  sentTo: Vec3 | null;
   /** One entry per piece: the time it was put in place, or null when it is missing. */
   placedAt: (number | null)[];
   /** Pieces that broke off and are still flying around. */
@@ -95,6 +99,8 @@ export function createActualState(desired: BodySpec[]): ActualState {
   for (const spec of desired) {
     bodies[spec.id] = {
       position: orbitPosition(spec, 0),
+      held: false,
+      sentTo: null,
       placedAt: new Array(pieceCount(spec)).fill(-Infinity),
       debris: [],
       printer: { queue: [], laid: 0, tip: [0, 0, 0], lowered: 0 },
