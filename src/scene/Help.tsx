@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { system, type BodySpec } from '../data/system';
 import { statusAtRest, type Statuses } from '../loop/reconcile';
+import { Command } from './Command';
 import { MODIFIER } from './trigger';
 
 const Key = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
@@ -19,8 +20,14 @@ const Shoot = () => (
   </>
 );
 
+interface HelpProps {
+  exploring: boolean;
+  isOutage: boolean;
+  onEnd: () => void;
+}
+
 /** What you can do here. */
-export function Help({ exploring }: { exploring: boolean }) {
+export function Help({ exploring, isOutage, onEnd }: HelpProps) {
   return (
     <ul className="help">
       <li>
@@ -38,6 +45,9 @@ export function Help({ exploring }: { exploring: boolean }) {
       <li>
         <Shoot /> <b>vicLab</b> to end the world
       </li>
+      <li>
+        {!isOutage && 'or run'} <Command isOutage={isOutage} onRun={onEnd} />
+      </li>
       {exploring && (
         <li>
           <Key>Drag</Key> a planet away, or throw it out of the universe
@@ -50,6 +60,17 @@ export function Help({ exploring }: { exploring: boolean }) {
         </li>
       )}
     </ul>
+  );
+}
+
+/** What the loop is doing, from explain.ts. The word before the colon is the one Argo CD uses. */
+export function Explanation({ text }: { text: string }) {
+  const [term, rest] = text.includes(': ') ? text.split(': ') : ['', text];
+  return (
+    <p className="explanation" aria-live="polite">
+      {term && <b>{term}: </b>}
+      {rest}
+    </p>
   );
 }
 

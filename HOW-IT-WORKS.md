@@ -90,7 +90,7 @@ slower, as Kepler found. Only Triton goes the wrong way round, like the real one
 
 ## When the star goes down
 
-Hit the star, or press the red button, and it falls in on itself and explodes. A shockwave runs outwards and
+Hit the star, or run the command under the planets, and it falls in on itself and explodes. A shockwave runs outwards and
 rips off moons and crust, and then a black hole swallows the rest. All of that is damage, and it lives in
 `blackHole.ts`. You see it from the front row (`frontRow` in `view.ts`), wherever you were. The rebuild is the same loop as always. It has two rules
 about when a body may be printed, and it checks them on every tick instead of using a timer:
@@ -101,6 +101,10 @@ about when a body may be printed, and it checks them on every tick instead of us
 
 While the world ends there are no names on the screen. After that, a body gets its name back when its own
 rebuild starts, not while it still waits for others (`isLost`).
+
+All the time, one sentence under the planets says what the loop is doing, with the word that Argo CD has for
+it (`explain.ts`). Like the loop, it only looks at what is there now. The window behind "How it works" puts
+both next to each other (`HowItWorks.tsx`).
 
 **One simplification to know about.** The real Argo CD runs inside the cluster, so if the laptop
 dies, the loop dies with it. I would reinstall Talos and run the bootstrap script, and only then

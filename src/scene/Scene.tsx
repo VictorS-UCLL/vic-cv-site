@@ -4,6 +4,7 @@ import { NeutralToneMapping, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
 import { isOutage, startSupernova } from '../loop/blackHole';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
+import { explain } from '../loop/explain';
 import { launchMeteor } from '../loop/impact';
 import type { Statuses } from '../loop/reconcile';
 import { add, scale, subtract, unit, type Vec3 } from '../loop/vec';
@@ -14,9 +15,9 @@ import { BlackHole } from './BlackHole';
 import { Body } from './Body';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
-import { EndButton } from './EndButton';
 import { Focus, type Faded } from './Focus';
-import { Help, Mood } from './Help';
+import { Explanation, Help, Mood } from './Help';
+import { HowItWorks } from './HowItWorks';
 import { Labels } from './Labels';
 import { Lights } from './Lights';
 import { Meteors } from './Meteors';
@@ -50,6 +51,7 @@ export default function Scene() {
   const [world] = useState(() => createWorld(calm ? system.map(standStill) : system));
   const [statuses, setStatuses] = useState(world.statuses);
   const [outage, setOutage] = useState(false);
+  const [explanation, setExplanation] = useState(() => explain(world));
 
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -126,7 +128,7 @@ export default function Scene() {
           resize={{ scroll: false, debounce: 0 }}
           aria-hidden
         >
-          <Simulation world={world} onChange={setStatuses} onOutage={setOutage} />
+          <Simulation world={world} onChange={setStatuses} onOutage={setOutage} onExplain={setExplanation} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} isOutage={outage} viewer={viewer} />
           <Focus world={world} lookAt={lookAt} faded={faded} />
           <Lights world={world} lookAt={lookAt} onReady={isReady} onSharpness={setSharpness} />
@@ -201,12 +203,12 @@ export default function Scene() {
       </div>
 
       <div className="controls">
-        <Help exploring={exploring} />
+        <Help exploring={exploring} isOutage={outage} onEnd={() => startSupernova(world)} />
         <Mood statuses={statuses} isOutage={outage} />
-        <EndButton isOutage={outage} onPress={() => startSupernova(world)} />
-        <p className="honest">
-          A real reconcile loop, running in your browser. It isn't connected to my cluster.
-        </p>
+        <Explanation text={explanation} />
+        <div className="honest">
+          A real reconcile loop, running in your browser. It isn't connected to my cluster. <HowItWorks />
+        </div>
         <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
           {exploring ? 'Back to CV' : 'Explore'}
         </button>
@@ -241,15 +243,17 @@ interface SimulationProps {
   world: World;
   onChange: (statuses: Statuses) => void;
   onOutage: (isOutage: boolean) => void;
+  onExplain: (explanation: string) => void;
 }
 
 /** Moves the world forward once per frame. */
-function Simulation({ world, onChange, onOutage }: SimulationProps) {
+function Simulation({ world, onChange, onOutage, onExplain }: SimulationProps) {
   useFrame((_, elapsed) => {
     step(world, elapsed);
     // Mostly the same as last time, and then React does nothing.
     onChange(world.statuses);
     onOutage(isOutage(world));
+    onExplain(explain(world));
   }, -1); // -1 runs this before the components that draw
   return null;
 }

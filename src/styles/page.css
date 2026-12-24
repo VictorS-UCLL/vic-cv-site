@@ -336,7 +336,7 @@ footer a {
 .has-scene .stage-slot {
   display: block;
   order: -1;
-  height: 30rem;
+  height: 36rem;
 }
 .stage {
   position: relative;
@@ -503,7 +503,8 @@ footer a {
 .help {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1;
+  align-items: center;
+  grid-column: 1 / -1;
   gap: 0.45rem 1.6rem;
 }
 .help b {
@@ -524,7 +525,7 @@ kbd {
   text-transform: uppercase;
 }
 .mood {
-  grid-column: 1;
+  grid-column: 1 / -1;
   color: var(--text);
   font: 600 1.125rem/1.2 var(--head);
   letter-spacing: 0.02em;
@@ -533,68 +534,119 @@ kbd {
   color: var(--quiet);
   font-size: 0.8125rem;
 }
-/* The big red button: a cap on a dark metal ring. It sinks into the ring when you press it. */
-.end {
-  display: grid;
-  grid-area: 1 / 2 / 3;
-  justify-items: center;
-  gap: 0.4rem;
-  width: 6.5rem;
-  margin-bottom: 0.3rem;
+/* A command you can run. It turns red when you point at it, because it breaks everything. */
+.command {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  background: #0b0b0d;
+  color: var(--text);
+  font: 0.875rem/1.35 ui-monospace, Consolas, 'SF Mono', Menlo, monospace;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.command i {
+  color: var(--red-soft);
+  font-style: normal;
+}
+.command:hover,
+.command:active {
+  border-color: var(--red);
+}
+.command:hover kbd,
+.command:active kbd {
+  border-color: #8f1d17;
+  background: var(--red);
+}
+.command[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--quiet);
+  cursor: default;
+}
+/* As high as the longest text, or the planets would move up and down with it. */
+.explanation {
+  grid-column: 1 / -1;
+  min-height: 3em;
+  color: var(--soft);
+}
+@media (max-width: 40rem) {
+  .explanation {
+    min-height: 4.5em;
+  }
+}
+.explanation b {
+  color: var(--red-soft);
+  font-weight: 600;
+}
+.how {
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
-  font: 600 0.9375rem/1 var(--head);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-shadow: inherit;
+  text-underline-offset: 0.3em;
   cursor: pointer;
 }
-.end-base {
-  padding: 0.5rem;
-  border-radius: 50%;
-  background: linear-gradient(#4a4a50, #17171a 45%, #2a2a2e);
-  box-shadow: 0 0 0 1px #000, 0 0.3rem 0.9rem #000;
+.how:hover {
+  color: var(--red-soft);
 }
-.end-cap {
-  display: block;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 22%, #ff9d94, var(--red) 42%, #b3201a 100%);
-  box-shadow: 0 0.4rem 0 #7a130f, 0 0.55rem 0.5rem #000;
-  transform: translateY(-0.3rem);
-  transition: transform 0.12s, box-shadow 0.12s, filter 0.3s;
+
+dialog {
+  width: min(44rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: #0b0b0d;
+  color: var(--soft);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-shadow: none;
 }
-.end:hover .end-cap {
-  box-shadow: 0 0.25rem 0 #7a130f, 0 0.4rem 0.5rem #000;
-  filter: brightness(1.12);
-  transform: translateY(-0.15rem);
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.72);
 }
-.end:active .end-cap,
-.end[aria-disabled='true'] .end-cap {
-  box-shadow: 0 0 0 #7a130f, 0 0 0.3rem #000;
-  transform: none;
+dialog > div {
+  padding: clamp(1.25rem, 4vw, 2rem);
 }
-.end[aria-disabled='true'] {
-  color: var(--quiet);
-  cursor: default;
+dialog h2 {
+  margin-bottom: 0.9rem;
+  font-size: 2rem;
 }
-.end[aria-disabled='true'] .end-cap {
-  filter: brightness(0.45);
+dialog table {
+  width: 100%;
+  margin-block: 1.25rem;
+  border-collapse: collapse;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .end:not(:hover, [aria-disabled='true']) .end-cap {
-    animation: tempt 3.6s ease-in-out infinite;
-  }
+dialog th {
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--red);
+  color: var(--text);
+  font: 600 1.125rem/1.2 var(--head);
+  text-align: left;
+  text-transform: uppercase;
 }
-@keyframes tempt {
-  50% {
-    filter: brightness(1.22);
-  }
+dialog td {
+  padding: 0.55rem 1rem 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
 }
-.explore {
+dialog td:last-child {
+  width: 38%;
+  padding-right: 0;
+  color: var(--text);
+}
+.close {
+  margin-top: 1.25rem;
+}
+.explore,
+.close {
   flex: none;
   padding: 0.65rem 1.25rem;
   border: 1px solid var(--text);
@@ -604,7 +656,8 @@ kbd {
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.explore:hover {
+.explore:hover,
+.close:hover {
   border-color: var(--red);
   background: var(--red);
 }
