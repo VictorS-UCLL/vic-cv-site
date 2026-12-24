@@ -1,5 +1,5 @@
 // THE WORLD. Owns the actual state and moves it forward: things fly, break and get printed.
-// Only this file and the ones it calls (drift, impact, debris, blackHole, printer) change it.
+// Only this file and the ones it calls (drift, impact, debris, blackHole, chaos, printer) change it.
 //
 // The state is changed in place instead of copied. It is updated on every frame, and copying
 // thousands of pieces 60 times a second would only create garbage to clean up.
@@ -7,6 +7,7 @@
 import type { BodySpec } from '../data/system';
 import { advanceCollapse } from './blackHole';
 import { bounceDebris } from './bounce';
+import { advanceChaos } from './chaos';
 import { moveDebris } from './debris';
 import { moveBodies } from './drift';
 import { loseMoons, moveMeteors } from './impact';
@@ -45,6 +46,7 @@ export function step(world: World, elapsed: number): void {
 
   world.actual.time += dt;
   moveBodies(world, dt);
+  advanceChaos(world, dt);
   moveMeteors(world, dt);
   advanceCollapse(world, dt);
   loseMoons(world);

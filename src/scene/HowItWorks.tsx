@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-/** What you see here, and what that is in Argo CD. */
+/** What you see here, and what that is called in a real cluster. */
 const ROWS: [here: string, there: string][] = [
   ['A list in my code says which planets and moons exist.', 'Git, the desired state'],
   ['Twenty times per second, a loop looks for what is missing or out of place.', 'The reconcile loop'],
@@ -8,6 +8,7 @@ const ROWS: [here: string, there: string][] = [
   ['You drag a planet away, and it comes back.', 'Drift that is corrected'],
   ['First the star is rebuilt, then the planets, then the moons.', 'Sync waves'],
   ['When the star goes down, the loop goes with it, because it ran there. One script starts it again.', 'Bootstrap'],
+  ['Chaos mode throws meteors at everything, on purpose.', 'Chaos engineering'],
   ['Cloud Ops and Ticketing are still being printed, because I still work on them.', 'Progressing'],
 ];
 
@@ -41,7 +42,7 @@ export function HowItWorks() {
             <thead>
               <tr>
                 <th>Here</th>
-                <th>In Argo CD</th>
+                <th>In a real cluster</th>
               </tr>
             </thead>
             <tbody>

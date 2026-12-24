@@ -14,6 +14,10 @@ export interface Story {
   wave?: 0 | 1 | 2;
   /** The loop is down, and only a script can start it again. */
   needsScript?: boolean;
+  /** Chaos mode: the meteors are coming, or they stopped and the loop is still busy. */
+  chaos?: 'on' | 'after';
+  /** After this there is nothing more to tell. */
+  isLast?: boolean;
 }
 
 const COLLAPSE: Story = { term: 'OutOfSync', text: 'Nothing matches my code any more. And the loop that repairs things ran on that star.' };
@@ -28,22 +32,41 @@ const WAVES: Story[] = [
   { term: 'Sync wave 2', text: 'The moons had to wait until every planet was healthy.', wave: 2 },
 ];
 
+const CHAOS: Story = {
+  term: 'Chaos mode',
+  text: 'Random meteors, on purpose. Netflix is known for testing its own servers like this.',
+  chaos: 'on',
+};
+const AFTER_CHAOS: Story = { term: 'Self-heal', text: 'No more meteors. The loop goes on until everything is back, without any help.', chaos: 'after' };
+
 /** With more bodies broken than this, it is no accident any more but a rebuild of everything. */
 const A_FEW = 2;
 
+/** Everything that is not as it should be. */
+export const findBroken = ({ desired, actual, statuses }: World): BodySpec[] =>
+  desired.filter((spec) => statuses[spec.id] !== statusAtRest(spec) || actual.bodies[spec.id].placedAt.includes(null));
+
 /** Returns null when all is well. */
-export function explain({ desired, actual, statuses }: World): Story | null {
+export function explain(world: World): Story | null {
+  const { desired, actual, statuses } = world;
   if (actual.supernova || actual.blackHole) return COLLAPSE;
   if (!actual.isLoopUp) return DOWN;
   const star = desired.find((spec) => spec.orbit === null);
   if (star && statuses[star.id] !== 'Healthy') return WAVES[0];
+
+  if (actual.chaos) {
+    const { left, healthyFor, meteors } = actual.chaos;
+    if (left > 0) return CHAOS;
+    if (healthyFor === 0) return AFTER_CHAOS;
+    return { term: 'Survived', text: `${meteors} meteors, and everything matches my code again.`, isLast: true };
+  }
 
   const held = desired.find(({ id }) => actual.bodies[id].held);
   if (held) return { term: 'Drift', text: `${held.name} is not where my code says it should be. Let go, and the loop pulls it back.` };
   const moved = desired.find(({ id }) => actual.bodies[id].sentTo !== null);
   if (moved) return { term: 'Drift', text: `${moved.name} is not where my code says it should be. The loop pulls it back, like Argo CD undoes a manual change.` };
 
-  const broken = desired.filter((spec) => statuses[spec.id] !== statusAtRest(spec) || actual.bodies[spec.id].placedAt.includes(null));
+  const broken = findBroken(world);
   if (broken.length === 0) return null;
   const planets = broken.filter((spec) => !spec.moonOf);
   // A moon that is missing while its own planet is fine has to wait for other planets.

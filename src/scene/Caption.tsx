@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Story } from '../loop/explain';
 import { Command } from './Command';
 
@@ -21,11 +21,14 @@ interface Props {
 export function Caption({ story, onScript, box }: Props) {
   const [shown, setShown] = useState(DONE);
   const [isOn, setIsOn] = useState(false);
+  const isLast = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setShown(story ?? DONE);
       if (story) setIsOn(true);
+      else if (isLast.current) return setIsOn(false);
+      isLast.current = story?.isLast ?? false;
+      setShown(story ?? DONE);
     }, WORTH_TELLING);
     return () => clearTimeout(timer);
   }, [story]);

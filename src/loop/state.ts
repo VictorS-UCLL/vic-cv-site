@@ -85,6 +85,17 @@ export interface BlackHole {
   darkFor: number;
 }
 
+/** A shower of meteors. See chaos.ts. */
+export interface Chaos {
+  /** How many seconds the meteors keep coming, and how long until the next one. */
+  left: number;
+  next: number;
+  /** How many there were. */
+  meteors: number;
+  /** How long everything has been fine again since they stopped. */
+  healthyFor: number;
+}
+
 export interface ActualState {
   /** Seconds since the scene started. It stands still when the scene is paused. */
   time: number;
@@ -96,6 +107,7 @@ export interface ActualState {
   blackHole: BlackHole | null;
   /** The loop runs on the star, like Argo CD runs in the cluster that it looks after. No star, no loop. */
   isLoopUp: boolean;
+  chaos: Chaos | null;
   /** The last thing that shook the camera. */
   shock: { at: number; strength: number };
 }
@@ -162,6 +174,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
     supernova: null,
     blackHole: null,
     isLoopUp: true,
+    chaos: null,
     shock: { at: -Infinity, strength: 0 },
   };
 }

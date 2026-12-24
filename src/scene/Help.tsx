@@ -65,18 +65,17 @@ export function Help({ exploring, isOutage, onEnd }: HelpProps) {
   );
 }
 
+function moodOf(story: Story | null): string {
+  if (!story || story.isLast) return 'Go ahead, it all rebuilds itself. Even the moons.';
+  if (story.needsScript || story.term === 'OutOfSync') return 'You broke everything. Even the loop.';
+  return story.chaos === 'on' ? 'You asked for it.' : 'Watch it fix itself.';
+}
+
 /** The invitation, and what this is all about. It reacts to what you just broke. */
 export function Intro({ story }: { story: Story | null }) {
-  const isLoopGone = story !== null && (story.needsScript || story.term === 'OutOfSync');
   return (
     <div className="intro">
-      <p className="mood">
-        {isLoopGone
-          ? 'You broke everything. Even the loop.'
-          : story
-            ? 'Watch it fix itself.'
-            : 'Go ahead, it all rebuilds itself. Even the moons.'}
-      </p>
+      <p className="mood">{moodOf(story)}</p>
       <p>
         My code says what should exist, and a loop keeps checking if it does. Argo CD does the same for my homelab, with
         Git.

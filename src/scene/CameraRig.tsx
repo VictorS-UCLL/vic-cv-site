@@ -70,10 +70,11 @@ export function CameraRig({ world, frame, region, lookAt, isOutage, viewer }: Pr
     camera.position.set(...from);
     camera.lookAt(...at);
 
-    const { shock, supernova, time } = world.actual;
+    const { chaos, shock, supernova, time } = world.actual;
     const age = time - shock.at;
     // It rumbles more and more before the star goes, and shakes after every blow.
     let strength = supernova ? 0.05 * supernova.progress ** 2 : 0;
+    if (chaos && chaos.left > 0) strength = 0.02;
     if (age < 1) strength += shock.strength * (distance(from, at) / 13) * Math.exp(-age * 8);
     if (!calm && strength > 0) {
       camera.position.x += Math.sin(time * 70) * strength;

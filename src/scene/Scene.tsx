@@ -3,6 +3,7 @@ import { use, useCallback, useRef, useState, type Dispatch, type KeyboardEvent, 
 import { NeutralToneMapping, Vector3, type Camera } from 'three';
 import { system, type BodySpec } from '../data/system';
 import { isOutage, startSupernova } from '../loop/blackHole';
+import { startChaos, stopChaos } from '../loop/chaos';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { explain, type Story } from '../loop/explain';
 import { launchMeteor } from '../loop/impact';
@@ -27,6 +28,7 @@ import { Nozzle } from './Nozzle';
 import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
 import { STEPS } from './quality';
 import { Rings } from './Rings';
+import { Shower } from './Shower';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
@@ -71,8 +73,8 @@ export default function Scene() {
   const wasHeld = useRef(false);
 
   // The body to see up close, or null to see everything. With reduced motion the camera never flies.
-  // When the world ends you see that, wherever you were, and afterwards you go back.
-  const lookAt = exploring || calm || outage ? null : project;
+  // When the world ends or meteors rain on it, you see that, wherever you were. Afterwards you go back.
+  const lookAt = exploring || calm || outage || story?.chaos ? null : project;
 
   /** A click on a body or its name takes you to its project. A moon belongs to that of its planet. */
   function pick(spec: BodySpec) {
@@ -165,6 +167,7 @@ export default function Scene() {
           <Crumbs world={world} />
           <BlackHole world={world} sky={textures.sky} />
           <Meteors world={world} rock={textures.moon} />
+          {!calm && <Shower world={world} />}
           <Labels world={world} buttons={names} caption={caption} region={region} lookAt={lookAt} faded={faded} />
           <Opening />
         </Canvas>
@@ -210,6 +213,14 @@ export default function Scene() {
         <Intro story={story} />
         <Help exploring={exploring} isOutage={outage} onEnd={() => startSupernova(world)} />
         <p className="honest">A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
+        <button
+          className="chaos"
+          type="button"
+          aria-disabled={outage || story?.chaos === 'after'}
+          onClick={() => (story?.chaos === 'on' ? stopChaos(world) : startChaos(world))}
+        >
+          {story?.chaos === 'on' ? 'Stop it' : 'Chaos mode'}
+        </button>
         <HowItWorks />
         <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
           {exploring ? 'Back to CV' : 'Explore'}

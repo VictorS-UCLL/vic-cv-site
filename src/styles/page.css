@@ -481,7 +481,7 @@ footer a {
 .controls {
   position: relative; /* above the sky */
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr repeat(3, auto);
   align-items: center;
   gap: 1rem 0.75rem;
   padding: 0.75rem var(--edge) 0.5rem;
@@ -566,11 +566,20 @@ kbd {
   font-size: 0.8125rem;
 }
 @media (max-width: 40rem) {
-  .honest {
+  .controls {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    column-gap: 0.5rem;
+  }
+  .honest,
+  .help {
     grid-column: 1 / -1;
   }
-  .how {
-    grid-column: 2;
+  .controls > button {
+    min-width: 0;
+    padding-inline: 0.7rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
   }
 }
 
@@ -741,7 +750,8 @@ dialog td:last-child {
 }
 .explore,
 .close,
-.how {
+.how,
+.chaos {
   flex: none;
   padding: 0.65rem 1.25rem;
   border: 1px solid var(--text);
@@ -756,9 +766,22 @@ dialog td:last-child {
   background: #0b0b0d;
   color: var(--text);
 }
+.chaos {
+  min-width: 8rem; /* "Stop it" is shorter, and then the others would move */
+  border-color: var(--red);
+  background: #0b0b0d;
+  color: var(--text);
+}
+.chaos[aria-disabled='true'] {
+  border-color: var(--line);
+  background: #0b0b0d;
+  color: var(--line-strong);
+  cursor: default;
+}
 .explore:hover,
 .close:hover,
-.how:hover {
+.how:hover,
+.chaos:not([aria-disabled='true']):hover {
   border-color: var(--red);
   background: var(--red);
 }

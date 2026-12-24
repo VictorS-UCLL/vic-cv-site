@@ -107,6 +107,9 @@ loop dies with it. Here it is the same (`isLoopUp` in `state.ts`): after the bla
 however long you wait. For vicLab I would reinstall Talos and run `bootstrap/install.sh`. Here that is a
 button, which calls `startLoop` in `world.ts`. Nothing real runs. From there the loop does the rest.
 
+**Chaos mode** (`chaos.ts`) throws random meteors for 16 seconds, never at the star. Nothing tells the loop
+about it: it just finds more broken things than usual.
+
 **The caption** says what the loop is doing, with the word that Argo CD has for it, in the picture itself
 (`explain.ts` and `Caption.tsx`). Like the loop, it only looks at what is there now. The names of the planets
 make room for it. The window behind "How it works" puts this and Argo CD next to each other.
@@ -187,6 +190,7 @@ and `outside` in `surface.ts` for why you don't see the rock inside them).
   A project in `cv.ts` points to its body with `bodyId`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
+- Chaos mode: the constants at the top of `chaos.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
 - Where the camera stands: `src/scene/view.ts`. How hard you have to throw: `src/scene/throwing.ts`
 - The parts of the nozzle: `src/scene/hotend.ts`
