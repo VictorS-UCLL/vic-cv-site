@@ -28,7 +28,6 @@ import { Nozzle } from './Nozzle';
 import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
 import { STEPS } from './quality';
 import { Rings } from './Rings';
-import { Shower } from './Shower';
 import { Sky } from './Sky';
 import { loadTextures } from './textures';
 import { distanceOutOfSight } from './throwing';
@@ -167,7 +166,6 @@ export default function Scene() {
           <Crumbs world={world} />
           <BlackHole world={world} sky={textures.sky} />
           <Meteors world={world} rock={textures.moon} />
-          {!calm && <Shower world={world} />}
           <Labels world={world} buttons={names} caption={caption} region={region} lookAt={lookAt} faded={faded} />
           <Opening />
         </Canvas>
