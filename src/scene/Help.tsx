@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { system, type BodySpec } from '../data/system';
-import { statusAtRest, type Statuses } from '../loop/reconcile';
+import type { Story } from '../loop/explain';
 import { Command } from './Command';
 import { MODIFIER } from './trigger';
 
@@ -46,7 +45,10 @@ export function Help({ exploring, isOutage, onEnd }: HelpProps) {
         <Shoot /> <b>vicLab</b> to end the world
       </li>
       <li>
-        {!isOutage && 'or run'} <Command isOutage={isOutage} onRun={onEnd} />
+        {!isOutage && 'or run'}{' '}
+        <Command onRun={onEnd} answer={isOutage ? <span><i>star</i> "viclab" deleted</span> : undefined}>
+          kubectl delete star viclab
+        </Command>
       </li>
       {exploring && (
         <li>
@@ -63,21 +65,22 @@ export function Help({ exploring, isOutage, onEnd }: HelpProps) {
   );
 }
 
-/** What the loop is doing, from explain.ts. The word before the colon is the one Argo CD uses. */
-export function Explanation({ text }: { text: string }) {
-  const [term, rest] = text.includes(': ') ? text.split(': ') : ['', text];
+/** The invitation, and what this is all about. It reacts to what you just broke. */
+export function Intro({ story }: { story: Story | null }) {
+  const isLoopGone = story !== null && (story.needsScript || story.term === 'OutOfSync');
   return (
-    <p className="explanation" aria-live="polite">
-      {term && <b>{term}: </b>}
-      {rest}
-    </p>
+    <div className="intro">
+      <p className="mood">
+        {isLoopGone
+          ? 'You broke everything. Even the loop.'
+          : story
+            ? 'Watch it fix itself.'
+            : 'Go ahead, it all rebuilds itself. Even the moons.'}
+      </p>
+      <p>
+        My code says what should exist, and a loop keeps checking if it does. Argo CD does the same for my homelab, with
+        Git.
+      </p>
+    </div>
   );
-}
-
-/** Reacts to what you just broke. */
-export function Mood({ statuses, isOutage }: { statuses: Statuses; isOutage: boolean }) {
-  const isBroken = (spec: BodySpec) => statuses[spec.id] !== statusAtRest(spec);
-  if (isOutage) return <p className="mood">You broke everything. Give it a moment.</p>;
-  if (system.some(isBroken)) return <p className="mood">Watch it fix itself.</p>;
-  return <p className="mood">Go ahead, it all rebuilds itself. Even the moons.</p>;
 }

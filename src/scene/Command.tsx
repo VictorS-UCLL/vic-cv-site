@@ -1,27 +1,27 @@
+import type { ReactNode } from 'react';
+
 interface Props {
-  /** The world is ending, or the star isn't back yet. */
-  isOutage: boolean;
+  /** The command. It is only a button: nothing real runs, not here and not on my homelab. */
+  children: string;
   onRun: () => void;
+  /** What it says after you ran it. As long as this is there, it can't be run again. */
+  answer?: ReactNode;
 }
 
-/** Ends the world with the command you would use in a real cluster. While that lasts, it shows the answer. */
-export function Command({ isOutage, onRun }: Props) {
+/** A button that looks like a command in a terminal. */
+export function Command({ children, onRun, answer }: Props) {
   return (
     <button
       className="command"
       type="button"
       // Not `disabled`: then somebody on the keyboard would lose their place on the page.
-      aria-disabled={isOutage}
-      onClick={() => !isOutage && onRun()}
+      aria-disabled={answer !== undefined}
+      onClick={() => answer === undefined && onRun()}
     >
-      {isOutage ? (
-        <span>
-          <i>star</i> "viclab" deleted
-        </span>
-      ) : (
+      {answer ?? (
         <>
           <span>
-            <i>$</i> kubectl delete star viclab
+            <i>$</i> {children}
           </span>
           <kbd className="with-mouse">Enter</kbd>
           <kbd className="with-finger">Tap</kbd>

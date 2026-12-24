@@ -31,6 +31,8 @@ const screenHalf = Math.tan((FIELD_OF_VIEW / 2) * (Math.PI / 180));
 interface Props {
   world: World;
   buttons: RefObject<Record<string, HTMLButtonElement | null>>;
+  /** The caption in the picture. Names make room for it. */
+  caption: RefObject<HTMLDivElement | null>;
   /** The part of the picture that the names have to stay in. */
   region: RefObject<Region>;
   /** The planet that you see up close. Only its moons have names. */
@@ -47,7 +49,7 @@ interface Props {
  * The name of a moon circles along with it, always on the outside: under the moon at the bottom of
  * its orbit, next to it at the sides and above it at the top. So it never covers the planet.
  */
-export function Labels({ world, buttons, region, lookAt, faded }: Props) {
+export function Labels({ world, buttons, caption, region, lookAt, faded }: Props) {
   /** How far each name that is shown has moved aside. */
   const asides = useRef(new Map<string, number>());
   /** How far under the middle of its planet each name is. */
@@ -118,6 +120,7 @@ export function Labels({ world, buttons, region, lookAt, faded }: Props) {
       before: (id) => asides.current.get(id) ?? null,
       room: clamp(width * 0.015, 6, 14),
       edges: [left + MARGIN, left + width - MARGIN],
+      taken: captionBox(caption.current),
     });
     for (const [id, { x, y }] of places) {
       const button = buttons.current[id]!;
@@ -137,6 +140,14 @@ export function Labels({ world, buttons, region, lookAt, faded }: Props) {
     }
   });
   return null;
+}
+
+/** The place of the caption, in the same pixels as the names. Nothing when it isn't there. */
+function captionBox(caption: HTMLDivElement | null): Name[] {
+  const frame = caption?.offsetParent;
+  if (!caption?.dataset.on || !(frame instanceof HTMLElement)) return [];
+  const { offsetWidth: width, offsetHeight: height } = caption;
+  return [{ id: 'caption', x: frame.offsetLeft + caption.offsetLeft + width / 2, y: frame.offsetTop + caption.offsetTop, width, height }];
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);

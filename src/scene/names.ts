@@ -25,6 +25,8 @@ interface Rules {
   room: number;
   /** The left and right edge of the picture. */
   edges: [left: number, right: number];
+  /** Other text that is there already. */
+  taken?: Name[];
 }
 
 /** Names look for a free spot in steps of this many pixels. */
@@ -39,8 +41,8 @@ const STEP = 2;
  *
  * `names` come in order of importance: the first of two that are too close may stay.
  */
-export function namesThatFit(names: Name[], discs: Disc[], { before, room, edges }: Rules): Map<string, number> {
-  const taken: Name[] = [];
+export function namesThatFit(names: Name[], discs: Disc[], { before, room, edges, taken: others = [] }: Rules): Map<string, number> {
+  const taken = [...others];
   const asides = new Map<string, number>();
 
   for (const name of names) {

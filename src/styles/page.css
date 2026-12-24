@@ -336,7 +336,7 @@ footer a {
 .has-scene .stage-slot {
   display: block;
   order: -1;
-  height: 36rem;
+  height: 38rem;
 }
 .stage {
   position: relative;
@@ -362,8 +362,10 @@ footer a {
   inset: 0;
 }
 .frame {
+  position: relative;
   flex: 1;
   min-height: 0;
+  pointer-events: none; /* the caption lies in it, and the planets are behind it */
 }
 /* Makes the sky darker behind text. */
 .space::after {
@@ -479,9 +481,9 @@ footer a {
 .controls {
   position: relative; /* above the sky */
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 0.6rem 1.5rem;
+  gap: 1rem 0.75rem;
   padding: 0.75rem var(--edge) 0.5rem;
   color: var(--soft);
   font-size: 0.875rem;
@@ -524,16 +526,139 @@ kbd {
   text-shadow: none;
   text-transform: uppercase;
 }
-.mood {
+/* What this is, in three steps: a big line that invites you, one to read, and a small one at the bottom. */
+.intro {
+  display: grid;
   grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 27rem);
+  align-items: center;
+  gap: 0.5rem 1.75rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+.mood {
+  display: grid;
+  align-items: center;
+  min-height: 2.1em; /* two lines, or the planets would move when the text gets shorter */
   color: var(--text);
-  font: 600 1.125rem/1.2 var(--head);
-  letter-spacing: 0.02em;
+  font: 600 1.75rem/1.05 var(--head);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.mood + p {
+  padding-left: 1.75rem;
+  border-left: 1px solid var(--line-strong);
+}
+/* On a phone only the big line. "How it works" says the rest. */
+@media (max-width: 40rem) {
+  .intro {
+    display: block;
+  }
+  .mood {
+    font-size: 1.5rem;
+  }
+  .mood + p {
+    display: none;
+  }
 }
 .honest {
   color: var(--quiet);
   font-size: 0.8125rem;
 }
+@media (max-width: 40rem) {
+  .honest {
+    grid-column: 1 / -1;
+  }
+  .how {
+    grid-column: 2;
+  }
+}
+
+/* Tells what you see, in the picture itself. */
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  width: fit-content;
+  max-width: min(36rem, 100% - 2rem);
+  margin-inline: auto;
+  padding: 0.9rem 2.5rem 1rem;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.82) 55%, transparent);
+  color: var(--soft);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 0 6px #000, 0 0 14px #000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s, visibility 0.5s;
+}
+.caption[data-on] {
+  opacity: 1;
+  visibility: visible;
+}
+.caption > div {
+  animation: appear 0.5s;
+}
+.caption h2 {
+  margin: 0 0 0.35rem;
+  font-size: 2.5rem;
+  text-transform: none; /* OutOfSync has its own capitals */
+}
+.caption .command {
+  margin-top: 1.1rem;
+  font-size: 1rem;
+  pointer-events: auto;
+}
+@media (max-width: 40rem) {
+  .caption {
+    max-width: 100%;
+    padding: 0.6rem 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .caption h2 {
+    margin-bottom: 0.15rem;
+    font-size: 1.75rem;
+  }
+  .caption ol {
+    margin-bottom: 0.25rem;
+    font-size: 0.9375rem;
+  }
+}
+/* There is nothing else to look at, so it goes to the middle. */
+.caption[data-alone] {
+  bottom: 50%;
+  translate: 0 50%;
+}
+/* The order of the rebuild: what is done, what is busy, and what still has to wait. */
+.caption ol {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  color: var(--line-strong);
+  font: 600 1.0625rem/1.2 var(--head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.caption li + li::before {
+  content: '';
+  display: inline-block;
+  width: 2rem;
+  height: 1px;
+  margin-right: 0.6rem;
+  background: currentColor;
+  vertical-align: middle;
+}
+.caption li[data-done] {
+  color: var(--soft);
+}
+.caption li[aria-current] {
+  color: var(--red-soft);
+}
+
 /* A command you can run. It turns red when you point at it, because it breaks everything. */
 .command {
   display: inline-flex;
@@ -567,39 +692,8 @@ kbd {
   color: var(--quiet);
   cursor: default;
 }
-/* As high as the longest text, or the planets would move up and down with it. */
-.explanation {
-  grid-column: 1 / -1;
-  min-height: 3em;
-  color: var(--soft);
-}
-@media (max-width: 40rem) {
-  .explanation {
-    min-height: 4.5em;
-  }
-}
-.explanation b {
-  color: var(--red-soft);
-  font-weight: 600;
-}
-.how {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-shadow: inherit;
-  text-underline-offset: 0.3em;
-  cursor: pointer;
-}
-.how:hover {
-  color: var(--red-soft);
-}
-
 dialog {
-  width: min(44rem, 100vw - 2rem);
+  width: min(56rem, 100vw - 2rem);
   max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--line-strong);
@@ -633,12 +727,12 @@ dialog th {
   text-transform: uppercase;
 }
 dialog td {
-  padding: 0.55rem 1rem 0.55rem 0;
+  padding: 0.5rem 1rem 0.5rem 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 dialog td:last-child {
-  width: 38%;
+  width: 30%;
   padding-right: 0;
   color: var(--text);
 }
@@ -646,7 +740,8 @@ dialog td:last-child {
   margin-top: 1.25rem;
 }
 .explore,
-.close {
+.close,
+.how {
   flex: none;
   padding: 0.65rem 1.25rem;
   border: 1px solid var(--text);
@@ -656,8 +751,14 @@ dialog td:last-child {
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
+.how {
+  border-color: var(--line-strong);
+  background: #0b0b0d;
+  color: var(--text);
+}
 .explore:hover,
-.close:hover {
+.close:hover,
+.how:hover {
   border-color: var(--red);
   background: var(--red);
 }

@@ -94,6 +94,8 @@ export interface ActualState {
   supernova: { progress: number } | null;
   /** Sits where the star belongs. */
   blackHole: BlackHole | null;
+  /** The loop runs on the star, like Argo CD runs in the cluster that it looks after. No star, no loop. */
+  isLoopUp: boolean;
   /** The last thing that shook the camera. */
   shock: { at: number; strength: number };
 }
@@ -159,6 +161,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
     meteors: [],
     supernova: null,
     blackHole: null,
+    isLoopUp: true,
     shock: { at: -Infinity, strength: 0 },
   };
 }

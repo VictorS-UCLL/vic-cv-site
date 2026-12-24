@@ -2,8 +2,8 @@
 //   1. It swells and trembles, and then falls in on itself.
 //   2. It explodes. A shockwave runs outwards, and rips off moons and crust when it passes.
 //   3. It leaves a black hole that swallows everything.
-//   4. That closes, and for a moment there is nothing at all.
-// This file only causes the damage. The rebuild is the loop's work.
+//   4. That closes, and there is nothing left. Not even the loop, because it ran on the star.
+// This file only causes the damage. The rebuild is the loop's work, once somebody starts it again.
 
 import type { BodySpec } from '../data/system';
 import { breakOff } from './debris';
@@ -44,7 +44,7 @@ export function advanceCollapse(world: World, dt: number): void {
 /** True from the moment the star starts to go until it is back. */
 export function isOutage({ desired, actual, statuses }: World): boolean {
   const star = desired.find((spec) => spec.orbit === null);
-  return actual.supernova !== null || actual.blackHole !== null || (star !== undefined && statuses[star.id] !== 'Healthy');
+  return actual.supernova !== null || actual.blackHole !== null || !actual.isLoopUp || (star !== undefined && statuses[star.id] !== 'Healthy');
 }
 
 /**
@@ -53,7 +53,7 @@ export function isOutage({ desired, actual, statuses }: World): boolean {
  * that was hit on its own doesn't have to wait for others, so it keeps its name.
  */
 export function isLost({ desired, actual, statuses }: World, { id, wave }: BodySpec): boolean {
-  if (actual.supernova || actual.blackHole) return true;
+  if (actual.supernova || actual.blackHole || !actual.isLoopUp) return true;
   if (hasPieces(actual.bodies[id]) || statuses[id] !== 'OutOfSync') return false;
   // A crater doesn't count: that is patched in no time. The top piece is always the last one, so while
   // that is still hot, the body was only just finished.
@@ -75,6 +75,7 @@ function explode(world: World): void {
     });
   }
   actual.supernova = null;
+  actual.isLoopUp = false;
   actual.blackHole = { age: 0, radius: 0, pull: 0, closing: false, darkFor: 0 };
   actual.shock = { at: actual.time, strength: 0.6 };
   world.hitPause = 0.1;
@@ -94,7 +95,7 @@ function growOrClose(world: World, hole: BlackHole, dt: number): void {
   }
   hole.radius = Math.max(hole.radius - 2.4 * dt, 0);
   if (hole.radius === 0) hole.darkFor += dt;
-  if (hole.darkFor > DARK_SECONDS) actual.blackHole = null; // and now the loop can start to rebuild
+  if (hole.darkFor > DARK_SECONDS) actual.blackHole = null; // and now a rebuild could start
 }
 
 /** The shockwave went from `before` to `now`, measured from the star. Did it pass this body? */

@@ -62,9 +62,22 @@ export function step(world: World, elapsed: number): void {
   }
 }
 
+/** Without a loop there is no work, and nothing can be trusted to be fine. */
+function nobodyLooks(desired: BodySpec[]): ReturnType<typeof reconcile> {
+  return { actions: [], statuses: Object.fromEntries(desired.map(({ id }) => [id, 'OutOfSync'])) };
+}
+
+/** What the bootstrap script does for vicLab: it installs the loop again, and the loop does the rest. */
+export function startLoop(world: World): void {
+  const { actual } = world;
+  if (actual.isLoopUp || actual.supernova || actual.blackHole) return;
+  actual.isLoopUp = true;
+  tick(world);
+}
+
 /** One turn of the loop: compare, hand out the work, report. */
 function tick(world: World): void {
-  const { actions, statuses } = reconcile(world.desired, world.actual);
+  const { actions, statuses } = world.actual.isLoopUp ? reconcile(world.desired, world.actual) : nobodyLooks(world.desired);
   for (const body of Object.values(world.actual.bodies)) {
     body.printer.queue = [];
     body.sentTo = null;

@@ -9,7 +9,7 @@ import { pieceShapes } from './pieces';
 import { statusAtRest } from './reconcile';
 import { orbitPosition } from './state';
 import { distance, length, scale, type Vec3 } from './vec';
-import { createWorld, step, type World } from './world';
+import { createWorld, startLoop, step, type World } from './world';
 
 const star = system.find((spec) => spec.orbit === null)!;
 const planets = system.filter((spec) => spec.orbit !== null && !spec.moonOf);
@@ -188,6 +188,7 @@ describe('when the star goes down', () => {
 
     const outage = runUntil(world, () => world.actual.blackHole === null);
     expect(outage).toBeLessThan(9);
+    startLoop(world);
     for (const spec of system) {
       expect(missing(world, spec.id)).toBe(world.shapes[spec.id].length);
       expect(world.actual.bodies[spec.id].debris).toEqual([]);
@@ -201,6 +202,23 @@ describe('when the star goes down', () => {
     for (const spec of system) expect(world.statuses[spec.id]).toBe(statusAtRest(spec));
   });
 
+  test('the loop goes down with it, so nothing comes back until somebody starts it again', () => {
+    const world = createWorld(system);
+    destroy(world, star.id);
+    startLoop(world); // too early, there is a black hole
+    expect(world.actual.isLoopUp).toBe(false);
+    runUntil(world, () => world.actual.blackHole === null);
+    run(world, 20);
+    for (const spec of system) {
+      expect(missing(world, spec.id)).toBe(world.shapes[spec.id].length);
+      expect(world.statuses[spec.id]).toBe('OutOfSync'); // or it would be drawn as if it was still there
+    }
+
+    startLoop(world);
+    expect(world.statuses[star.id]).toBe('Progressing');
+    runUntil(world, () => allMissing(world) === 0);
+  });
+
   test('a body is lost from its destruction until its own rebuild starts', () => {
     const world = createWorld(system);
     const lost = () => [star, ...planets].filter((spec) => isLost(world, spec)).map((spec) => spec.id);
@@ -208,6 +226,8 @@ describe('when the star goes down', () => {
     destroy(world, star.id);
     runUntil(world, () => world.actual.blackHole!.closing); // it has swallowed everything
     expect(lost()).toEqual([star, ...planets].map((spec) => spec.id));
+    runUntil(world, () => world.actual.blackHole === null);
+    startLoop(world);
 
     runUntil(world, () => world.statuses[star.id] === 'Progressing');
     expect(lost()).toEqual(planets.map((spec) => spec.id)); // the star is first, the planets still wait
@@ -222,11 +242,11 @@ describe('when the star goes down', () => {
     const changes = Object.fromEntries(system.map((spec) => [spec.id, 0]));
     const before = Object.fromEntries(system.map((spec) => [spec.id, false]));
     runUntil(world, () => {
+      startLoop(world); // as soon as that is possible
       for (const spec of system) {
         const now = isLost(world, spec);
         if (now !== before[spec.id]) changes[spec.id] += 1;
-        // The loop needs one tick to see that the star can be rebuilt.
-        if (!now && before[spec.id] && spec !== star) expect(world.statuses[spec.id]).toBe('Progressing');
+        if (!now && before[spec.id]) expect(world.statuses[spec.id]).toBe('Progressing');
         before[spec.id] = now;
       }
       return !isOutage(world) && allMissing(world) === 0;
@@ -260,6 +280,7 @@ describe('when the star goes down', () => {
     const world = createWorld(system);
     destroy(world, star.id);
     runUntil(world, () => world.actual.blackHole === null);
+    startLoop(world);
     runUntil(world, () => allMissing(world) === 0);
     for (const spec of planets) {
       expect(length(world.actual.bodies[spec.id].position)).toBeCloseTo(spec.orbit!.radius);
@@ -272,7 +293,10 @@ describe('when the star goes down', () => {
       for (const spec of system) launch(world, spec.id);
       run(world, 1);
     }
-    runUntil(world, () => allMissing(world) === 0 && !world.actual.blackHole && !world.actual.supernova);
+    runUntil(world, () => {
+      startLoop(world);
+      return allMissing(world) === 0 && !world.actual.blackHole && !world.actual.supernova;
+    });
     const positions = Object.values(world.actual.bodies).map((body) => scale(body.position, 1));
     expect(positions.flat().every(Number.isFinite)).toBe(true);
   });

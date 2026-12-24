@@ -7,6 +7,7 @@ const ROWS: [here: string, there: string][] = [
   ['You smash a planet, and a nozzle prints it again.', 'Self-heal'],
   ['You drag a planet away, and it comes back.', 'Drift that is corrected'],
   ['First the star is rebuilt, then the planets, then the moons.', 'Sync waves'],
+  ['When the star goes down, the loop goes with it, because it ran there. One script starts it again.', 'Bootstrap'],
   ['Cloud Ops and Ticketing are still being printed, because I still work on them.', 'Progressing'],
 ];
 
@@ -53,8 +54,8 @@ export function HowItWorks() {
             </tbody>
           </table>
           <p>
-            One difference: the real Argo CD runs inside the cluster. When my laptop dies, I first have to reinstall it.
-            This loop even survives a black hole.
+            The commands here are only buttons. But that script is a real one: when my laptop dies, I reinstall Talos and
+            run it, and Argo CD rebuilds the rest.
           </p>
           <button className="close" type="button" onClick={close}>
             Close

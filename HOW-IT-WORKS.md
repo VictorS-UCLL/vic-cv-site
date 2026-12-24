@@ -102,13 +102,14 @@ about when a body may be printed, and it checks them on every tick instead of us
 While the world ends there are no names on the screen. After that, a body gets its name back when its own
 rebuild starts, not while it still waits for others (`isLost`).
 
-All the time, one sentence under the planets says what the loop is doing, with the word that Argo CD has for
-it (`explain.ts`). Like the loop, it only looks at what is there now. The window behind "How it works" puts
-both next to each other (`HowItWorks.tsx`).
+**The loop goes down with the star.** The real Argo CD runs inside the cluster, so if the laptop dies, the
+loop dies with it. Here it is the same (`isLoopUp` in `state.ts`): after the black hole nothing comes back,
+however long you wait. For vicLab I would reinstall Talos and run `bootstrap/install.sh`. Here that is a
+button, which calls `startLoop` in `world.ts`. Nothing real runs. From there the loop does the rest.
 
-**One simplification to know about.** The real Argo CD runs inside the cluster, so if the laptop
-dies, the loop dies with it. I would reinstall Talos and run the bootstrap script, and only then
-would Argo CD rebuild the rest from Git. Here the loop survives and rebuilds the star itself.
+**The caption** says what the loop is doing, with the word that Argo CD has for it, in the picture itself
+(`explain.ts` and `Caption.tsx`). Like the loop, it only looks at what is there now. The names of the planets
+make room for it. The window behind "How it works" puts this and Argo CD next to each other.
 
 ## The data flow
 
