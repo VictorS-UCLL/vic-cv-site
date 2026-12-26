@@ -1,0 +1,10 @@
+# Not needed to build the site. Without this, a local build would copy hundreds of MB.
+node_modules
+dist
+.astro
+.git
+.github
+.claude
+.idea
+*.md
+Dockerfile

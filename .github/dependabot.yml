@@ -1,0 +1,12 @@
+# Everything is pinned, so without this the web server would never get a security update.
+# Dependabot opens a pull request when there is a newer version.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
