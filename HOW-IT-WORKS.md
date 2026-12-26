@@ -185,8 +185,8 @@ and `outside` in `surface.ts` for why you don't see the rock inside them).
 
 The `Dockerfile` tests and builds the site, and puts only the result in an image with a small web server
 (`nginx.conf`). GitHub does that for every pull request, and tries the image as strictly as the cluster would.
-After a merge to `main` it publishes the image, with the commit as its tag (`.github/workflows/image.yml`).
-My homelab, vicLab, decides which one runs.
+After a merge to `main` it publishes the image, with a number that counts up and the commit as its tag
+(`.github/workflows/image.yml`). My homelab, vicLab, decides which one runs: Renovate opens a pull request there.
 
 The settings of the GitHub repo are code too: `.github/repo-settings/`, with one script that applies them.
 
