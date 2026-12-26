@@ -1,5 +1,6 @@
 ---
 import Loader from '../components/Loader.astro';
+import Sign from '../components/Sign.astro';
 import { cv } from '../data/cv';
 import { skillGroups } from '../data/skills';
 import { system } from '../data/system';
@@ -59,6 +60,7 @@ const iconOf = (bodyId: string) => {
       </nav>
 
       <header>
+        <Sign />
         <h1>{cv.name}</h1>
         <p class="line">{cv.line}</p>
         <ul class="links">
