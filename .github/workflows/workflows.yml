@@ -1,0 +1,22 @@
+# Checks the workflows themselves. Someone who can misuse those can put their own code in the image that I run.
+name: workflows
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  workflows: # main requires this name (repo-settings/ruleset-main.json), so change both or neither
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Workflows have no unsafe settings
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false # show the result here, and fail if there is one

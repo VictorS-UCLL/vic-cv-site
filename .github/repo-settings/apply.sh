@@ -6,7 +6,7 @@
 # So they are files here, reviewed in a pull request like everything else, and this script applies them.
 #
 #   repository.json    description, only rebase merges, delete merged branches, block pushes with secrets in them
-#   ruleset-main.json  main only changes through a pull request, and only when the "image" check is green
+#   ruleset-main.json  main only changes through a pull request, and only when the checks are green
 set -euo pipefail
 cd "$(dirname "$0")"
 
