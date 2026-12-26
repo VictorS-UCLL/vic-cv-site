@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  image:
+  image: # main requires this name (repo-settings/ruleset-main.json), so change both or neither
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

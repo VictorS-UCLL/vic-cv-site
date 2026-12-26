@@ -188,6 +188,8 @@ The `Dockerfile` tests and builds the site, and puts only the result in an image
 After a merge to `main` it publishes the image, with the commit as its tag (`.github/workflows/image.yml`).
 My homelab, vicLab, decides which one runs.
 
+The settings of the GitHub repo are code too: `.github/repo-settings/`, with one script that applies them.
+
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`
