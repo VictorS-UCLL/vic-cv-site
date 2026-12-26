@@ -5,7 +5,7 @@
 ![The star system. A planet was hit, and the page says: "Self-heal. Pieces of Cloud Ops are missing, so the loop prints them again."](docs/self-heal.webp)
 
 Every planet is a project, and every moon is a skill I used in it. You can hit a planet with a meteor, throw it
-away or blow up the star. It all gets rebuilt, layer by layer, like a 3D printer would do it.
+away or blow up the star. It all gets rebuilt, layer by layer.
 
 Nothing tells the page to repair a planet. A loop keeps comparing what should exist with what does exist, and
 fixes the difference. That's how Argo CD and Kubernetes work too, and it's why I made this. The loop runs in your
