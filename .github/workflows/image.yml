@@ -17,8 +17,9 @@ jobs:
       contents: read
       packages: write # to publish on ghcr.io, nothing else
     env:
-      # The commit is the tag. So you always know what is running, and a tag never changes.
-      IMAGE: ghcr.io/victors-ucll/vic-cv-site:${{ github.sha }}
+      # The number of this run and then the commit, like 57-2b79b8cd…. The number counts up, so Renovate in vicLab
+      # sees which version is newer. With the commit you always know what is running, and a tag never changes.
+      IMAGE: ghcr.io/victors-ucll/vic-cv-site:${{ github.run_number }}-${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
