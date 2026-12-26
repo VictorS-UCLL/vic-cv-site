@@ -181,6 +181,13 @@ from the star and a direction, and changes those, so every trip is a piece of a 
 `view.ts`). While you look at one planet, others that get between its moons fade away (`Focus.tsx`,
 and `outside` in `surface.ts` for why you don't see the rock inside them).
 
+## How it gets online
+
+The `Dockerfile` tests and builds the site, and puts only the result in an image with a small web server
+(`nginx.conf`). GitHub does that for every pull request, and tries the image as strictly as the cluster would.
+After a merge to `main` it publishes the image, with the commit as its tag (`.github/workflows/image.yml`).
+My homelab, vicLab, decides which one runs.
+
 ## Where to change things
 
 - The text of the CV: `src/data/cv.ts`. Colours and layout: `src/styles/page.css`

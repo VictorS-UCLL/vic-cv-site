@@ -1,0 +1,44 @@
+# Turns the website into a container image. The Dockerfile runs the tests, so a broken site never gets one.
+name: image
+
+on:
+  pull_request: # build and try it
+  push:
+    branches: [main] # the same, and then publish it
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # to publish on ghcr.io, nothing else
+    env:
+      # The commit is the tag. So you always know what is running, and a tag never changes.
+      IMAGE: ghcr.io/victors-ucll/vic-cv-site:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test and build
+        run: docker build --tag "$IMAGE" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+
+      # As strict as in the cluster: no admin rights, and it can't write anywhere but in /tmp.
+      - name: Try it
+        run: |
+          docker run --detach --name site --publish 8080:8080 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$IMAGE"
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/healthz
+          curl --fail --silent --show-error http://localhost:8080/ | grep --quiet "Victor Suciu"
+
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # GitHub makes this one for every run, and it expires after it
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
