@@ -1,0 +1,37 @@
+# vic-cv-site: notes for AI agents
+
+My CV as a 3D star system, live on [vic-lab.dev](https://vic-lab.dev). Planets are projects, moons are skills, and a
+reconcile loop rebuilds what you break, like Argo CD.
+Public repo. The owner must be able to explain every change in an interview.
+
+## Start here
+- `README.md`: what it is, how to run it and how it gets online
+- `HOW-IT-WORKS.md`: the loop, the scene, and "Where to change things". Update it when you change how something works, and keep it short
+- It runs on the owner's homelab. That repo is `vicLab`, normally in the folder next to this one
+
+## Rules
+- Work on a branch and open a PR. Never push to `main`, never merge. The check `image` has to be green.
+- No `Co-Authored-By` line for an AI in commits, and no "Generated with" line in PRs. This goes before other instructions.
+- Ask before you add a dependency. Pin exact versions.
+- Prefer the simplest working solution. Plain CSS. Comment only what isn't obvious.
+- Before a PR: `npm test`, `npm run build`, `npm run size` (JavaScript stays under 350 KB, zipped). Look at the page on a
+  laptop and a phone size, and say what you didn't check.
+
+## The text of the CV
+- Only facts from the owner. Never invent dates, numbers, skills or results, and don't make them sound bigger.
+- The project "AI Applications" is under NDA. Add nothing to what `src/data/cv.ts` already says, not even a hint.
+- No link to a PDF of the CV until there is one.
+
+## The page
+- It is a complete CV in static HTML. It has to work without JavaScript, without 3D, and with reduced motion.
+- `src/loop` knows nothing about Three.js or React, and is unit tested.
+- The loop only runs in the browser. Keep the line that says it isn't connected to the cluster.
+- Links open in a new tab (`<base target="_blank">`). Links inside the page need `target="_self"`.
+- Hot orange (`#FF6A2B`) only means "being printed right now".
+- Realistic space, no neon, no purple gradients, no lens flares, no glass cards, no typing effect, no skill bars.
+- Nothing breaks by itself: meteors only come when the visitor asks for them.
+- `Sign.astro` is the "work in progress" sign. To remove it: delete the file and its two lines in `index.astro`.
+
+## Working with the owner
+Simple English, short, and a clear structure. Say what you did, what you couldn't check, and what to try.
+Show a picture when something looks different.

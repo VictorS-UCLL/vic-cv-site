@@ -2,8 +2,9 @@ node_modules/
 dist/
 .astro/
 
-# Local tool settings, not part of the site
-.claude/
+# Local tool settings, except how to start the site
+.claude/*
+!.claude/launch.json
 
 # Settings of IntelliJ
 .idea/
