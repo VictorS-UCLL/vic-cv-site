@@ -12,7 +12,7 @@ import {
   type DirectionalLight,
   type PointLight,
 } from 'three';
-import { moonReach, system } from '../data/system';
+import { moonReach } from '../data/system';
 import type { Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
@@ -172,8 +172,8 @@ function StarLight({ world }: { world: World }) {
   useFrame(() => {
     if (!light.current) return;
     const { bodies, supernova, blackHole } = world.actual;
-    const star = system.find((spec) => spec.orbit === null);
-    const pieces = star ? bodies[star.id].placedAt : [];
+    const star = world.desired.find((spec) => spec.orbit === null);
+    const pieces = star ? bodies[star.id].placedAt : [null]; // no star at all when vicLab is down for real
     const complete = pieces.includes(null) ? pieces.filter((placedAt) => placedAt !== null).length / pieces.length : 1;
 
     // One flash that lights the planets from the inside out. Skipped with reduced motion.

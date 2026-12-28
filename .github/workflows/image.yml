@@ -43,3 +43,42 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+
+  # Gives Cloudflare a copy of the new version, for when vicLab is down (worker/). It only runs once the variable
+  # CLOUDFLARE_ACCOUNT_ID exists, and HOW-IT-WORKS.md says how to set that up.
+  backup:
+    needs: image
+    if: github.event_name == 'push' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: cloudflare # keeps the token, and only gives it to main
+    concurrency: backup # one at a time, or an older version could end up as the last one
+    env:
+      IMAGE: ghcr.io/victors-ucll/vic-cv-site:${{ github.run_number }}-${{ github.sha }} # the one from above
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+
+      # Not built again: this way the copy is exactly what vicLab gets.
+      - name: Take the website out of the image
+        run: docker cp "$(docker create "$IMAGE"):/usr/share/nginx/html" worker/site
+
+      - name: Install the deploy tool
+        working-directory: worker
+        run: npm ci --ignore-scripts # packages can't run anything of their own while they are installed
+
+      - name: Send it to Cloudflare
+        working-directory: worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npm run deploy

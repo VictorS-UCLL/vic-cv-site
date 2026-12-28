@@ -77,6 +77,9 @@ export function useProjectInView(): string | null {
   return bodyId;
 }
 
+/** True when vicLab is down and this page is the copy that Cloudflare keeps. See worker/index.ts. */
+export const isBackup = () => document.documentElement.classList.contains('from-backup');
+
 /** Scrolls to the project that a body stands for, and takes the keyboard there as well. */
 export function goToProject(bodyId: string): void {
   const project = document.querySelector<HTMLElement>(`[data-body="${bodyId}"]`);

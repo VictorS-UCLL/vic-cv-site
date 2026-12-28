@@ -44,6 +44,8 @@ const iconOf = (bodyId: string) => {
         try {
           hasLoaded ||= sessionStorage.getItem('has-loaded') !== null;
         } catch {}
+        // It prints the star, and the backup copy has none.
+        hasLoaded ||= document.documentElement.classList.contains('from-backup');
         if (!hasLoaded) document.documentElement.classList.add('loading');
       }
     </script>
@@ -73,6 +75,7 @@ const iconOf = (bodyId: string) => {
             ))
           }
         </ul>
+        <p class="only-backup">My homelab is offline right now. This is the backup copy.</p>
       </header>
 
       <section id="about">

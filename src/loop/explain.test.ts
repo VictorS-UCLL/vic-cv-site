@@ -60,4 +60,17 @@ describe('the explanation', () => {
     expect(explain(world)).toMatchObject({ term: 'Drift', text: expect.stringContaining('like Argo CD undoes a manual change') });
     expect(story(world)).toEqual(['Drift']);
   });
+
+  test('says that vicLab is down for real when there is no star, and the rest still repairs itself', () => {
+    const world = createWorld(system.filter(({ orbit }) => orbit));
+    expect(explain(world)).toMatchObject({ term: 'vicLab is down', isForReal: true });
+    launchMeteor(world, planet.id, [0, planet.radius, 0], [0, -1, 0]);
+    const seen = new Set<string>();
+    for (let i = 0; i < 60 * 40; i++) {
+      step(world, 1 / 60);
+      seen.add(explain(world)!.term);
+    }
+    expect(seen).toContain('Self-heal');
+    expect(explain(world)?.isForReal).toBe(true);
+  });
 });

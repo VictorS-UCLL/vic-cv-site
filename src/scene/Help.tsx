@@ -21,12 +21,14 @@ const Shoot = () => (
 
 interface HelpProps {
   exploring: boolean;
+  /** There is no star to break when vicLab is down for real. */
+  hasStar: boolean;
   isOutage: boolean;
   onEnd: () => void;
 }
 
 /** What you can do here. */
-export function Help({ exploring, isOutage, onEnd }: HelpProps) {
+export function Help({ exploring, hasStar, isOutage, onEnd }: HelpProps) {
   return (
     <ul className="help">
       <li>
@@ -41,15 +43,19 @@ export function Help({ exploring, isOutage, onEnd }: HelpProps) {
       <li>
         <Shoot /> it to send a meteor
       </li>
-      <li>
-        <Shoot /> <b>vicLab</b> to end the world
-      </li>
-      <li>
-        {!isOutage && 'or run'}{' '}
-        <Command onRun={onEnd} answer={isOutage ? <span><i>star</i> "viclab" deleted</span> : undefined}>
-          kubectl delete star viclab
-        </Command>
-      </li>
+      {hasStar && (
+        <>
+          <li>
+            <Shoot /> <b>vicLab</b> to end the world
+          </li>
+          <li>
+            {!isOutage && 'or run'}{' '}
+            <Command onRun={onEnd} answer={isOutage ? <span><i>star</i> "viclab" deleted</span> : undefined}>
+              kubectl delete star viclab
+            </Command>
+          </li>
+        </>
+      )}
       {exploring && (
         <li>
           <Key>Drag</Key> a planet away, or throw it out of the universe
@@ -66,6 +72,7 @@ export function Help({ exploring, isOutage, onEnd }: HelpProps) {
 }
 
 function moodOf(story: Story | null): string {
+  if (story?.isForReal) return 'This time it is real.';
   if (!story || story.isLast) return 'Go ahead, it all rebuilds itself. Even the moons.';
   if (story.needsScript || story.term === 'OutOfSync') return 'You broke everything. Even the loop.';
   return story.chaos === 'on' ? 'You asked for it.' : 'Watch it fix itself.';

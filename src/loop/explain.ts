@@ -16,6 +16,8 @@ export interface Story {
   needsScript?: boolean;
   /** Chaos mode: the meteors are coming, or they stopped and the loop is still busy. */
   chaos?: 'on' | 'after';
+  /** Not part of the game: the real vicLab is down. */
+  isForReal?: boolean;
   /** After this there is nothing more to tell. */
   isLast?: boolean;
 }
@@ -25,6 +27,12 @@ const DOWN: Story = {
   term: 'vicLab is down',
   text: 'The loop went down with it, so nothing repairs itself now. In real life I reinstall Talos and run one script. Then Argo CD rebuilds the rest.',
   needsScript: true,
+};
+const DOWN_FOR_REAL: Story = {
+  term: 'vicLab is down',
+  text: 'For real. This page comes from the backup copy, until my laptop is back.',
+  isForReal: true,
+  isLast: true,
 };
 const WAVES: Story[] = [
   { term: 'Sync wave 0', text: 'First the star, because everything depends on it.', wave: 0 },
@@ -46,7 +54,7 @@ const A_FEW = 2;
 export const findBroken = ({ desired, actual, statuses }: World): BodySpec[] =>
   desired.filter((spec) => statuses[spec.id] !== statusAtRest(spec) || actual.bodies[spec.id].placedAt.includes(null));
 
-/** Returns null when all is well. */
+/** Returns null when all is well. Without a star in the desired state, vicLab is down for real. */
 export function explain(world: World): Story | null {
   const { desired, actual, statuses } = world;
   if (actual.supernova || actual.blackHole) return COLLAPSE;
@@ -67,7 +75,7 @@ export function explain(world: World): Story | null {
   if (moved) return { term: 'Drift', text: `${moved.name} is not where my code says it should be. The loop pulls it back, like Argo CD undoes a manual change.` };
 
   const broken = findBroken(world);
-  if (broken.length === 0) return null;
+  if (broken.length === 0) return star ? null : DOWN_FOR_REAL;
   const planets = broken.filter((spec) => !spec.moonOf);
   // A moon that is missing while its own planet is fine has to wait for other planets.
   const isWaiting = (spec: BodySpec) => spec.moonOf !== undefined && !planets.some(({ id }) => id === spec.moonOf);

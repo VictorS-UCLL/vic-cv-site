@@ -1,5 +1,7 @@
 # Not needed to build the site. Without this, a local build would copy hundreds of MB.
 node_modules
+worker/node_modules
+worker/site
 dist
 .astro
 .git

@@ -45,6 +45,8 @@ npm run size     # after a build: fails if the JavaScript is over 350 KB, zipped
 3. Renovate sees the new version, and opens a pull request in [vicLab](https://github.com/VictorS-UCLL/vicLab).
 4. After that merge, Argo CD puts it live.
 
+My homelab is one laptop. When it is off, Cloudflare shows [a backup copy](HOW-IT-WORKS.md#when-viclab-is-really-down).
+
 ## Credits
 
 The Milky Way is by ESO/S. Brunier, and the clouds on Earth are by Solar System Scope (both CC BY 4.0).
