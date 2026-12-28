@@ -4,7 +4,7 @@ import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3, type Group, typ
 import type { BodySpec } from '../data/system';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { RINGS, type PieceShape } from '../loop/pieces';
-import { COOLING_SECONDS, isStanding, type BodyState } from '../loop/state';
+import { COOLING_SECONDS, isNewVersion, isStanding, type ActualState, type BodyState } from '../loop/state';
 import { add, length, scale as multiply, subtract, unit, type Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
@@ -120,7 +120,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
       if (actual.supernova) uniforms.burning.value = starHeat(actual.supernova.progress);
     }
 
-    if (showPieces) drawPieces(meshes.current, shapes, body, group.current, actual.time);
+    if (showPieces) drawPieces(meshes.current, shapes, body, group.current, actual, spec.id);
   });
 
   /** Three.js also finds things that are invisible, so a faded planet has to let clicks through. */
@@ -243,6 +243,7 @@ function createPieces(shapes: PieceShape[], ring: number, wedges: number) {
   const rest = shapes.flatMap(({ y, height, angle }) => [y, height, angle]);
   geometry.setAttribute('rest', new InstancedBufferAttribute(new Float32Array(rest), 3));
   geometry.setAttribute('hot', new InstancedBufferAttribute(new Float32Array(shapes.length), 1));
+  geometry.setAttribute('fresh', new InstancedBufferAttribute(new Float32Array(shapes.length), 1));
   return geometry;
 }
 
@@ -257,13 +258,15 @@ function pointedAt({ ray }: ThreeEvent<PointerEvent>): Vec3 {
  * Gives every piece its place: in the planet, in a chunk that flies around, or nowhere. A piece
  * is only in one of them, because the loop prints nothing while its debris is still flying.
  */
-function drawPieces(meshes: InstancedMesh[], shapes: PieceShape[], body: BodyState, planet: Group, time: number) {
+function drawPieces(meshes: InstancedMesh[], shapes: PieceShape[], body: BodyState, planet: Group, actual: ActualState, bodyId: string) {
+  const { time } = actual;
   // Pieces are numbered ring by ring within a wedge, so every third one is in the same ring.
   const place = (piece: number, at: Matrix4, heat = 0) => {
     const mesh = meshes[shapes[piece].ring];
     const slot = Math.floor(piece / RINGS);
     mesh.setMatrixAt(slot, at);
     mesh.geometry.attributes.hot.setX(slot, heat);
+    mesh.geometry.attributes.fresh.setX(slot, isNewVersion(actual, bodyId, piece) ? 1 : 0);
   };
 
   home.compose(planet.position, planet.quaternion, planet.scale);
@@ -292,5 +295,6 @@ function drawPieces(meshes: InstancedMesh[], shapes: PieceShape[], body: BodySta
   for (const mesh of meshes) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.geometry.attributes.hot.needsUpdate = true;
+    mesh.geometry.attributes.fresh.needsUpdate = true;
   }
 }

@@ -18,7 +18,8 @@ It's still a normal CV: without JavaScript or 3D you get the same text as a plai
 - **Click** a planet to go to its project
 - **Ctrl + click** a planet to send a meteor
 - **Drag** a planet away, or throw it
-- **Chaos mode** breaks things at random, so you can watch the loop keep up
+- **Ship a bad version** of Cloud Ops, and see it go back by itself
+- **Explore**, then **Chaos mode**: meteors, and some of them tell what really went wrong in my projects
 
 ## How it's made
 

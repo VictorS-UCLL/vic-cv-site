@@ -1,13 +1,14 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { use, useCallback, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
+import { use, useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
 import { NeutralToneMapping, Vector3, type Camera } from 'three';
-import { system, type BodySpec } from '../data/system';
+import { RELEASED, system, type BodySpec } from '../data/system';
 import { isOutage, startSupernova } from '../loop/blackHole';
 import { startChaos, stopChaos } from '../loop/chaos';
 import { holdBody, releaseBody, throwBody } from '../loop/drift';
 import { explain, type Story } from '../loop/explain';
 import { launchMeteor } from '../loop/impact';
 import type { Statuses } from '../loop/reconcile';
+import { canRelease, startRelease } from '../loop/release';
 import { add, scale, subtract, unit, type Vec3 } from '../loop/vec';
 import { createWorld, startLoop, step, type World } from '../loop/world';
 import { aimMeteor, randomSpot } from './aim';
@@ -25,7 +26,7 @@ import { Lights } from './Lights';
 import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
-import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView } from './pageHooks';
+import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView, useReleaseButton } from './pageHooks';
 import { STEPS } from './quality';
 import { Rings } from './Rings';
 import { Sky } from './Sky';
@@ -54,6 +55,7 @@ export default function Scene() {
   const [statuses, setStatuses] = useState(world.statuses);
   const [outage, setOutage] = useState(false);
   const [story, setStory] = useState<Story | null>(null);
+  const [canShip, setCanShip] = useState(false);
   const caption = useRef<HTMLDivElement>(null);
 
   const stage = useRef<HTMLDivElement>(null);
@@ -73,7 +75,21 @@ export default function Scene() {
 
   // The body to see up close, or null to see everything. With reduced motion the camera never flies.
   // When the world ends or meteors rain on it, you see that, wherever you were. Afterwards you go back.
-  const lookAt = exploring || calm || outage || story?.chaos ? null : project;
+  // Something that happens at one planet is worth a closer look, also in Explore mode.
+  const lookAt = calm || outage ? null : (story?.at ?? (exploring || story?.chaos ? null : project));
+
+  const ship = useCallback(() => {
+    startRelease(world, RELEASED);
+    // On a small screen the planets are far above the button. Explore brings them here, and leaving it
+    // puts you back at the button.
+    if (getComputedStyle(stage.current!).position !== 'fixed') setExploring(true);
+  }, [world, setExploring]);
+  useReleaseButton(ready && canShip, ship);
+
+  // Outside Explore there is no button to stop it.
+  useEffect(() => {
+    if (!exploring) stopChaos(world);
+  }, [world, exploring]);
 
   /** A click on a body or its name takes you to its project. A moon belongs to that of its planet. */
   function pick(spec: BodySpec) {
@@ -131,7 +147,7 @@ export default function Scene() {
           resize={{ scroll: false, debounce: 0 }}
           aria-hidden
         >
-          <Simulation world={world} onChange={setStatuses} onOutage={setOutage} onStory={setStory} />
+          <Simulation world={world} onChange={setStatuses} onOutage={setOutage} onStory={setStory} onCanShip={setCanShip} />
           <CameraRig world={world} frame={frame} region={region} lookAt={lookAt} isOutage={outage} viewer={viewer} />
           <Focus world={world} lookAt={lookAt} faded={faded} />
           <Lights world={world} lookAt={lookAt} onReady={isReady} onSharpness={setSharpness} />
@@ -211,14 +227,16 @@ export default function Scene() {
         <Intro story={story} exploring={exploring} />
         {exploring ? <Help isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
         <p className="honest">A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
-        <button
-          className="chaos"
-          type="button"
-          aria-disabled={outage || story?.chaos === 'after'}
-          onClick={() => (story?.chaos === 'on' ? stopChaos(world) : startChaos(world))}
-        >
-          {story?.chaos === 'on' ? 'Stop it' : 'Chaos mode'}
-        </button>
+        {exploring && (
+          <button
+            className="chaos"
+            type="button"
+            aria-disabled={outage || story?.chaos === 'after'}
+            onClick={() => (story?.chaos === 'on' ? stopChaos(world) : startChaos(world))}
+          >
+            {story?.chaos === 'on' ? 'Stop it' : 'Chaos mode'}
+          </button>
+        )}
         <HowItWorks />
         <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
           {exploring ? 'Back to CV' : 'Explore'}
@@ -255,15 +273,17 @@ interface SimulationProps {
   onChange: (statuses: Statuses) => void;
   onOutage: (isOutage: boolean) => void;
   onStory: Dispatch<SetStateAction<Story | null>>;
+  onCanShip: (canShip: boolean) => void;
 }
 
 /** Moves the world forward once per frame. */
-function Simulation({ world, onChange, onOutage, onStory }: SimulationProps) {
+function Simulation({ world, onChange, onOutage, onStory, onCanShip }: SimulationProps) {
   useFrame((_, elapsed) => {
     step(world, elapsed);
     // Mostly the same as last time, and then React does nothing.
     onChange(world.statuses);
     onOutage(isOutage(world));
+    onCanShip(canRelease(world, RELEASED));
     const now = explain(world);
     onStory((before) => (before?.text === now?.text ? before : now));
   }, -1); // -1 runs this before the components that draw

@@ -1,5 +1,5 @@
 // THE WORLD. Owns the actual state and moves it forward: things fly, break and get printed.
-// Only this file and the ones it calls (drift, impact, debris, blackHole, chaos, printer) change it.
+// Only this file and the ones it calls (drift, impact, debris, blackHole, chaos, release, printer) change it.
 //
 // The state is changed in place instead of copied. It is updated on every frame, and copying
 // thousands of pieces 60 times a second would only create garbage to clean up.
@@ -14,6 +14,7 @@ import { loseMoons, moveMeteors } from './impact';
 import { pieceShapes, type PieceShape } from './pieces';
 import { runPrinter } from './printer';
 import { reconcile, TICK_SECONDS, type Statuses } from './reconcile';
+import { advanceRelease } from './release';
 import { createActualState, type ActualState } from './state';
 
 export interface World {
@@ -50,6 +51,7 @@ export function step(world: World, elapsed: number): void {
   moveMeteors(world, dt);
   advanceCollapse(world, dt);
   loseMoons(world);
+  advanceRelease(world, dt);
   moveDebris(world.actual, dt);
   bounceDebris(world);
   for (const spec of world.desired) {

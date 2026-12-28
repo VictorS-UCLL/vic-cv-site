@@ -6,8 +6,6 @@ const DONE: Story = { term: 'Healthy', text: 'Everything matches my code again.'
 /** What is over sooner than this gets no caption. Nobody could read it. */
 const WORTH_TELLING = 300;
 const DONE_FOR = 4000;
-/** The order in which everything is rebuilt: the sync waves. */
-const WAVES = ['Star', 'Planets', 'Moons'];
 
 interface Props {
   /** What the loop is doing, or null when all is well. */
@@ -38,15 +36,15 @@ export function Caption({ story, onScript, box }: Props) {
     return () => clearTimeout(timer);
   }, [shown]);
 
-  const { term, text, wave, needsScript } = shown;
+  const { term, text, steps, needsScript } = shown;
   return (
     <div className="caption" ref={box} data-on={isOn || undefined} data-alone={needsScript} aria-live="polite">
       {/* The key makes it a new element for every new text, so each one fades in. */}
       <div key={term}>
-        {wave !== undefined && (
+        {steps && (
           <ol>
-            {WAVES.map((name, i) => (
-              <li key={name} aria-current={i === wave ? 'step' : undefined} data-done={i < wave || undefined}>
+            {steps.all.map((name, i) => (
+              <li key={name} aria-current={i === steps.now ? 'step' : undefined} data-done={i < steps.now || undefined}>
                 {name}
               </li>
             ))}

@@ -41,6 +41,9 @@ export interface BodySpec {
   rings?: number;
 }
 
+/** The planet that gets a bad version, when somebody asks for it. See release.ts. */
+export const RELEASED = 'cloud-ops';
+
 // From the star outwards. The projects in cv.ts are in the same order.
 const starAndPlanets: BodySpec[] = [
   {

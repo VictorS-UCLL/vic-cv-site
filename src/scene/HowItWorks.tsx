@@ -8,7 +8,8 @@ const ROWS: [here: string, there: string][] = [
   ['You drag a planet away, and it comes back.', 'Drift that is corrected'],
   ['First the star is rebuilt, then the planets, then the moons.', 'Sync waves'],
   ['When the star goes down, the loop goes with it, because it ran there. One script starts it again.', 'Bootstrap'],
-  ['Chaos mode throws meteors at everything, on purpose.', 'Chaos engineering'],
+  ['You ship a bad version of Cloud Ops. One part gets it first, it fails, and the old one comes back.', 'Canary release'],
+  ['In Explore, chaos mode throws meteors at everything, on purpose.', 'Chaos engineering'],
   ['Cloud Ops and Ticketing are still being printed, because I still work on them.', 'Progressing'],
 ];
 
