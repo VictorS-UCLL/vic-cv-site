@@ -42,7 +42,7 @@ export function Crumbs({ world }: { world: World }) {
     const mesh = stones.current;
     if (!mesh) return;
     let count = 0;
-    for (const spec of system) {
+    for (const spec of world.desired) {
       const small = impactScale(spec); // a moon leaves finer grit than a planet
       for (const chunk of world.actual.bodies[spec.id].debris) {
         const spread = small * (0.12 + 0.75 * Math.sqrt(chunk.age));

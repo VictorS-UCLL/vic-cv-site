@@ -2,6 +2,10 @@ node_modules/
 dist/
 .astro/
 
+# The files that the backup copy is made of. They come out of the container image
+worker/site/
+worker/.wrangler/
+
 # Local tool settings, except how to start the site
 .claude/*
 !.claude/launch.json

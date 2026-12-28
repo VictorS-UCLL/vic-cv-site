@@ -213,6 +213,36 @@ number of the run to the build. Without those the part is left out, so you don't
 PUBLIC_COMMIT=$(git rev-parse HEAD) PUBLIC_COMMIT_DATE=2026-12-26 PUBLIC_RUN_ID=1 PUBLIC_RUN_NUMBER=21 npm run dev
 ```
 
+## When vicLab is really down
+
+The site runs on one laptop. When that is off, Cloudflare has nobody to ask, and visitors would get its error page. So there
+is a small program at Cloudflare in between, a Worker (`worker/index.ts`). It sends every visit to vicLab first. Only
+when that gives an error, or no answer within 5 seconds, it hands out its own copy of the site.
+
+- **The same page.** GitHub takes the files out of the container image after every merge (`backup` in `image.yml`), so there
+  is no second website to maintain. The copy can be a bit newer than vicLab, which waits for the pull request of Renovate.
+- **It says so.** The Worker puts the class `from-backup` on `<html>`. With that, the page shows a line under my links, and
+  hides "How this page got to you", because the copy didn't come from my laptop. The scene leaves the star out of the
+  desired state, so the loop doesn't print it, and repairs everything else as always.
+- **Back by itself.** The browser may not keep the copy, so the next visit after the outage gets the real page.
+- **The photos and scripts** (`_astro/`) always come from Cloudflare's copy. Their names contain a piece of their contents,
+  so it is the same file, and one visit counts only once for the free limit of 100,000 a day.
+
+Set up once, by hand:
+
+1. `bash .github/repo-settings/apply.sh` makes the environment `cloudflare`, which only `main` can use.
+2. In Cloudflare, make an API token with one permission: Account, Workers Scripts, Edit. Only for this account. Put it in that
+   environment as the secret `CLOUDFLARE_API_TOKEN`.
+3. Make the repository variable `CLOUDFLARE_ACCOUNT_ID`. From then on, every merge updates the copy.
+4. After the first time: in Cloudflare, add the route `vic-lab.dev/*` to the Worker `vic-cv-site-backup`, and choose
+   **Fail open**. Then the site works without the Worker when the free limit is reached. This is the step that puts it live,
+   and removing the route is the way back.
+
+To try it on your computer: `npm run build`, copy `dist` to `worker/site`, and run `npm ci` and `npm run dev` in `worker/`. Nothing
+answers on port 8080, so you see the backup copy.
+
+## The settings of the repo
+
 The settings of the GitHub repo are code too: `.github/repo-settings/`, with one script that applies them.
 
 ## Where to change things
@@ -227,5 +257,6 @@ The settings of the GitHub repo are code too: `.github/repo-settings/`, with one
 - Chaos mode: its stories in `src/data/incidents.ts`, its timing at the top of `chaos.ts`
 - The bad version: the constants at the top of `release.ts`. Its texts, and all others: `explain.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
+- What visitors see when vicLab is down: `worker/index.ts`, and `DOWN_FOR_REAL` in `src/loop/explain.ts`
 - Where the camera stands: `src/scene/view.ts`. How hard you have to throw: `src/scene/throwing.ts`
 - The parts of the nozzle: `src/scene/hotend.ts`
