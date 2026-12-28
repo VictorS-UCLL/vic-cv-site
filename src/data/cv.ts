@@ -20,6 +20,7 @@ interface Project {
 export const cv = {
   name: 'Victor Suciu',
   line: 'Applied Computer Science student at UCLL. Cloud, DevOps and applied AI.',
+  goal: 'Looking for a DevOps, cloud or platform engineering internship in summer\u00a02027. Also open to a full-time job.',
   links: [
     { text: 'github.com/VictorS-UCLL', url: 'https://github.com/VictorS-UCLL' },
     { text: 'linkedin.com/in/victor-suciu', url: 'https://www.linkedin.com/in/victor-suciu' },

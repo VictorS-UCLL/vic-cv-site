@@ -117,6 +117,14 @@ h1 {
   font-size: 1.25rem;
   line-height: 1.5;
 }
+.goal {
+  max-width: 40ch;
+  margin-top: 0.9rem;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: balance;
+}
 .links {
   display: grid;
   justify-content: start;
@@ -331,12 +339,33 @@ footer a {
   display: none;
 }
 
-/* Small screens: a short scene above the CV. In the HTML it comes second, so that a screen
-   reader and the Tab key get to the CV first. */
+/* Small screens: first who I am, then a short scene, then the rest of the CV. In the HTML the scene comes
+   last, so that a screen reader and the Tab key get to the CV first. */
 .has-scene .stage-slot {
   display: block;
-  order: -1;
-  height: 38rem;
+  height: 33rem;
+}
+@media screen and (max-width: 59.99rem) {
+  /* Takes away the box of the CV, so the scene can stand between its parts. */
+  .has-scene main {
+    display: contents;
+  }
+  .has-scene main > * {
+    order: 1; /* the header and the scene stay at 0 */
+    width: min(100% - 2 * var(--edge), 44rem);
+    margin-inline: auto;
+    transition: opacity 0.4s;
+  }
+  .has-scene main > header {
+    order: 0;
+    margin-block: 2.5rem 1.5rem;
+  }
+  .has-scene main > footer {
+    margin-bottom: 4rem;
+  }
+  .exploring main > * {
+    opacity: 0;
+  }
 }
 .stage {
   position: relative;
@@ -509,6 +538,11 @@ footer a {
   grid-column: 1 / -1;
   gap: 0.45rem 1.6rem;
 }
+.short-help {
+  grid-column: 1 / -1;
+  margin-top: -0.6rem; /* belongs to the big line above it */
+  font-size: 1rem;
+}
 .help b {
   color: var(--red-soft);
   font-weight: 600;
@@ -548,6 +582,15 @@ kbd {
 .mood + p {
   padding-left: 1.75rem;
   border-left: 1px solid var(--line-strong);
+}
+/* Next to the CV it is only the big line. On a wide screen that fits on one line. */
+.mood:only-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 80rem) {
+  .mood:only-child {
+    min-height: 1.05em;
+  }
 }
 /* On a phone only the big line. "How it works" says the rest. */
 @media (max-width: 40rem) {
