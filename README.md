@@ -41,9 +41,11 @@ npm run size     # after a build: fails if the JavaScript is over 350 KB, zipped
 ## How it gets online
 
 1. A pull request here: GitHub runs the tests, builds the container image and tries it.
-2. After the merge, GitHub publishes the image.
+2. After the merge, GitHub publishes the image and signs it.
 3. Renovate sees the new version, and opens a pull request in [vicLab](https://github.com/VictorS-UCLL/vicLab).
 4. After that merge, Argo CD puts it live.
+
+The bottom of the page shows these steps for the version you are looking at, with links to check them.
 
 ## Credits
 

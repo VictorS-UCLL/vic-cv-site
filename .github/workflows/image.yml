@@ -16,6 +16,8 @@ jobs:
     permissions:
       contents: read
       packages: write # to publish on ghcr.io, nothing else
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
     env:
       # The number of this run and then the commit, like 57-2b79b8cd…. The number counts up, so Renovate in vicLab
       # sees which version is newer. With the commit you always know what is running, and a tag never changes.
@@ -26,7 +28,12 @@ jobs:
           persist-credentials: false
 
       - name: Test and build
-        run: docker build --tag "$IMAGE" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+        run: |
+          docker build --tag "$IMAGE" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --build-arg PUBLIC_COMMIT="$GITHUB_SHA" \
+            --build-arg PUBLIC_COMMIT_DATE="$(git show --no-patch --format=%cs)" \
+            --build-arg PUBLIC_RUN_ID="$GITHUB_RUN_ID" \
+            --build-arg PUBLIC_RUN_NUMBER="$GITHUB_RUN_NUMBER" .
 
       # As strict as in the cluster: no admin rights, and it can't write anywhere but in /tmp.
       - name: Try it
@@ -34,12 +41,34 @@ jobs:
           docker run --detach --name site --publish 8080:8080 \
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$IMAGE"
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/healthz
-          curl --fail --silent --show-error http://localhost:8080/ | grep --quiet "Victor Suciu"
+          curl --fail --silent --show-error http://localhost:8080/ > page.html
+          grep --quiet "Victor Suciu" page.html
+          grep --quiet "commit/$GITHUB_SHA" page.html # the page knows which version it is
 
       - name: Publish
+        id: publish
         if: github.event_name == 'push'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }} # GitHub makes this one for every run, and it expires after it
         run: |
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+          # The digest is the fingerprint of what was just published: name@sha256:…
+          reference=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "digest=${reference#*@}" >> "$GITHUB_OUTPUT"
+
+  # Proves that this image was built here, from this commit. Anybody can check that, see "How this page got to you".
+  # It's a job of its own, so nothing that runs during the build can sign something else.
+  sign:
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write # lets this run prove who it is, instead of a key that I would have to keep safe
+      attestations: write # to keep the signature on GitHub, next to the code
+    steps:
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/victors-ucll/vic-cv-site
+          subject-digest: ${{ needs.image.outputs.digest }}
