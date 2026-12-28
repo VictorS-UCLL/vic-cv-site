@@ -1,0 +1,126 @@
+---
+// How this version of the page got from a commit to the visitor, with links to check every step.
+// GitHub Actions passes these four on when it builds the image (image.yml, Dockerfile). Any other build didn't
+// come this way, so there the whole part is left out.
+const {
+  PUBLIC_COMMIT: commit,
+  PUBLIC_COMMIT_DATE: date,
+  PUBLIC_RUN_ID: runId,
+  PUBLIC_RUN_NUMBER: version,
+} = import.meta.env;
+
+const site = 'https://github.com/VictorS-UCLL/vic-cv-site';
+const vicLab = 'https://github.com/VictorS-UCLL/vicLab';
+// The pull request comes after the build, so its number isn't known here. Renovate always uses the same title.
+const pullRequest = `${vicLab}/pulls?q=${encodeURIComponent(`is:pr "vic-cv-site docker tag to v${version}"`)}`;
+const verify = `gh attestation verify oci://ghcr.io/victors-ucll/vic-cv-site:${version}-${commit} --repo VictorS-UCLL/vic-cv-site`;
+---
+
+{
+  commit && date && runId && version && (
+    <section class="trail">
+      <h2>How this page got to you</h2>
+      <ol>
+        <li>
+          <h3>Commit</h3>
+          <p>
+            <a href={`${site}/commit/${commit}`}>{commit.slice(0, 7)}</a>,{' '}
+            {new Date(date).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' })}
+          </p>
+        </li>
+        <li>
+          <h3>Tested and built</h3>
+          <p>By GitHub Actions. <a href={`${site}/actions/runs/${runId}`}>See the run</a></p>
+        </li>
+        <li>
+          <h3>Signed image</h3>
+          <p>Version {version}, signed by GitHub Actions</p>
+          <details>
+            <summary>Check the signature yourself</summary>
+            <p>With <a href="https://cli.github.com">GitHub's command line tool</a>, once you are logged in:</p>
+            <code>{verify}</code>
+          </details>
+        </li>
+        <li>
+          <h3>Pull request in vicLab</h3>
+          <p><a href={pullRequest}>Opened by Renovate</a>, merged by me</p>
+        </li>
+        <li>
+          <h3>Argo CD</h3>
+          <p>
+            Saw <a href={`${vicLab}/blob/main/manifests/vic-cv-site/kustomization.yaml`}>the new version in Git</a> and
+            put it live
+          </p>
+        </li>
+        <li>
+          <h3>You</h3>
+          <p>Through a Cloudflare Tunnel, from an old gaming laptop in my home</p>
+        </li>
+      </ol>
+    </section>
+  )
+}
+
+<style>
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    padding: 0 0 1.75rem 2.25rem;
+  }
+  li:last-child {
+    padding-bottom: 0;
+  }
+  /* The line to the next step, and a square on it for this one. */
+  li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 0.6rem;
+    bottom: -0.6rem;
+    left: 0.3rem;
+    width: 1px;
+    background: var(--line-strong);
+  }
+  li::after {
+    content: '';
+    position: absolute;
+    top: 0.45rem;
+    left: 0;
+    width: 0.65rem;
+    height: 0.65rem;
+    background: var(--text);
+  }
+  li:last-child::after {
+    background: var(--red);
+  }
+  h3 {
+    font-size: 1.375rem;
+  }
+  p {
+    margin-top: 0.2rem;
+    color: var(--quiet);
+  }
+  details {
+    margin-top: 0.5rem;
+  }
+  code {
+    display: block;
+    margin-top: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    background: #0b0b0d;
+    color: var(--text);
+    font: 0.8125rem/1.5 ui-monospace, Consolas, 'SF Mono', Menlo, monospace;
+    overflow-wrap: anywhere;
+    user-select: all; /* one click selects the whole command */
+  }
+
+  @media print {
+    .trail {
+      display: none;
+    }
+  }
+</style>

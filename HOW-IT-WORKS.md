@@ -188,6 +188,17 @@ The `Dockerfile` tests and builds the site, and puts only the result in an image
 After a merge to `main` it publishes the image, with a number that counts up and the commit as its tag
 (`.github/workflows/image.yml`). My homelab, vicLab, decides which one runs: Renovate opens a pull request there.
 
+After publishing, a second job signs the image with a GitHub attestation: proof that this exact image was built by
+this workflow, from this commit. There is no key to keep safe, because GitHub vouches for the run. It proves where
+the image comes from, not that the code is good. The cluster doesn't check it yet, so for now it's there for visitors.
+
+"How this page got to you" (`src/components/Trail.astro`) shows that whole way. The workflow passes the commit and the
+number of the run to the build. Without those the part is left out, so you don't see it with `npm run dev`. To see it:
+
+```bash
+PUBLIC_COMMIT=$(git rev-parse HEAD) PUBLIC_COMMIT_DATE=2026-12-26 PUBLIC_RUN_ID=1 PUBLIC_RUN_NUMBER=21 npm run dev
+```
+
 The settings of the GitHub repo are code too: `.github/repo-settings/`, with one script that applies them.
 
 ## Where to change things

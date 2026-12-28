@@ -9,6 +9,7 @@ import textFont from '../fonts/public-sans-latin-400-normal.woff2?url';
 import touchIcon from '../logo-touch.png?url&no-inline';
 import logo from '../logo.svg?raw';
 import SceneLoader from '../scene/SceneLoader';
+import Trail from '../components/Trail.astro';
 import '../styles/page.css';
 
 /** The small picture of the body that stands for a project. */
@@ -157,6 +158,8 @@ const iconOf = (bodyId: string) => {
         <h2>Also</h2>
         <p>{cv.also}</p>
       </section>
+
+      <Trail />
 
       <footer>
         Photographs, all adapted: the Milky Way by{' '}

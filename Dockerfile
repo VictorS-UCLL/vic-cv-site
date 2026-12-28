@@ -7,6 +7,8 @@ ENV ASTRO_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
+# Which commit and which run this is, for "How this page got to you" (Trail.astro). Nothing secret: it ends up on the page.
+ARG PUBLIC_COMMIT PUBLIC_COMMIT_DATE PUBLIC_RUN_ID PUBLIC_RUN_NUMBER
 RUN npm test && npm run build && npm run size
 
 # Step 2: only a web server and the finished files. No Node and no source code, so there is less to break into.
