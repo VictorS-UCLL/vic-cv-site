@@ -18,7 +18,7 @@ import { Caption } from './Caption';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
 import { Focus, type Faded } from './Focus';
-import { Help, Intro } from './Help';
+import { Help, Intro, ShortHelp } from './Help';
 import { HowItWorks } from './HowItWorks';
 import { Labels } from './Labels';
 import { Lights } from './Lights';
@@ -208,8 +208,8 @@ export default function Scene() {
       </div>
 
       <div className="controls">
-        <Intro story={story} />
-        <Help exploring={exploring} isOutage={outage} onEnd={() => startSupernova(world)} />
+        <Intro story={story} exploring={exploring} />
+        {exploring ? <Help isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
         <p className="honest">A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
         <button
           className="chaos"

@@ -90,7 +90,7 @@ slower, as Kepler found. Only Triton goes the wrong way round, like the real one
 
 ## When the star goes down
 
-Hit the star, or run the command under the planets, and it falls in on itself and explodes. A shockwave runs outwards and
+Hit the star, or run the command in Explore mode, and it falls in on itself and explodes. A shockwave runs outwards and
 rips off moons and crust, and then a black hole swallows the rest. All of that is damage, and it lives in
 `blackHole.ts`. You see it from the front row (`frontRow` in `view.ts`), wherever you were. The rebuild is the same loop as always. It has two rules
 about when a body may be printed, and it checks them on every tick instead of using a timer:
@@ -170,7 +170,7 @@ JavaScript or 3D it is never there. There are five points of contact:
 | `data-body="dotquest"` on a project | Works both ways. `pageHooks.ts` sees which project is in the middle of the window, and `CameraRig.tsx` turns to that body. Click a body, and `goToProject` scrolls the page to its project |
 | class `has-scene` on `<html>` | Set before the first paint if the browser can do 3D. It makes room for the scene. If loading fails, it is removed and the CV stands alone |
 | events `scene-progress` and `scene-opened` | For the loading screen: how far the scene is, and where the star is in the first picture |
-| class `exploring` on `<html>` | Explore mode. The CV fades out and the planets move to the middle. The page never scrolls, so you come back to the same spot |
+| class `exploring` on `<html>` | Explore mode. The CV fades out, the planets move to the middle and you see everything you can do. The page never scrolls, so you come back to the same spot |
 
 The other way round, the scene only gives the page text: the names, which are real buttons, and the
 status under them. React re-renders when that text changes, never per frame. If someone's system asks

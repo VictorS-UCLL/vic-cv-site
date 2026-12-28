@@ -41,7 +41,7 @@ Write the answer in the PR under "Security", in one or two lines. Say it when yo
 - Hot orange (`#FF6A2B`) only means "being printed right now".
 - Realistic space, no neon, no purple gradients, no lens flares, no glass cards, no typing effect, no skill bars.
 - Nothing breaks by itself: meteors only come when the visitor asks for them.
-- `Sign.astro` is the "work in progress" sign. To remove it: delete the file and its two lines in `index.astro`.
+- The first screen stays clean: name, what I'm looking for, links, and one line of instructions. The rest is in Explore mode.
 
 ## Working with the owner
 Simple English, short, and a clear structure. Say what you did, what you couldn't check, and what to try.
