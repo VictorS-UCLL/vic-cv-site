@@ -26,7 +26,15 @@ import { Lights } from './Lights';
 import { Meteors } from './Meteors';
 import { wantsLessMotion } from './motion';
 import { Nozzle } from './Nozzle';
-import { goToProject, tellOpened, useExploreMode, useOnScreen, useProjectInView, useReleaseButton } from './pageHooks';
+import {
+  goToProject,
+  isBackup,
+  tellOpened,
+  useExploreMode,
+  useOnScreen,
+  useProjectInView,
+  useReleaseButton,
+} from './pageHooks';
 import { STEPS } from './quality';
 import { Rings } from './Rings';
 import { Sky } from './Sky';
@@ -51,7 +59,13 @@ export default function Scene() {
   const [calm] = useState(wantsLessMotion);
   // The world lives outside React's state on purpose. It changes on every frame, and React
   // should not re-render for that. Only the statuses are React state, because they are text on the page.
-  const [world] = useState(() => createWorld(calm ? system.map(standStill) : system));
+  const [world] = useState(() => {
+    // On the backup copy vicLab is down for real. Then the star isn't in the list, so the loop doesn't print it either.
+    const bodies = isBackup() ? system.filter(({ orbit }) => orbit) : system;
+    return createWorld(calm ? bodies.map(standStill) : bodies);
+  });
+  const bodies = world.desired;
+  const hasStar = bodies.some(({ orbit }) => orbit === null);
   const [statuses, setStatuses] = useState(world.statuses);
   const [outage, setOutage] = useState(false);
   const [story, setStory] = useState<Story | null>(null);
@@ -76,7 +90,8 @@ export default function Scene() {
   // The body to see up close, or null to see everything. With reduced motion the camera never flies.
   // When the world ends or meteors rain on it, you see that, wherever you were. Afterwards you go back.
   // Something that happens at one planet is worth a closer look, also in Explore mode.
-  const lookAt = calm || outage ? null : (story?.at ?? (exploring || story?.chaos ? null : project));
+  const at = story?.at ?? (exploring || story?.chaos ? null : project);
+  const lookAt = calm || outage || !bodies.some(({ id }) => id === at) ? null : at;
 
   const ship = useCallback(() => {
     startRelease(world, RELEASED);
@@ -152,8 +167,8 @@ export default function Scene() {
           <Focus world={world} lookAt={lookAt} faded={faded} />
           <Lights world={world} lookAt={lookAt} onReady={isReady} onSharpness={setSharpness} />
           <Sky world={world} sky={textures.sky} faded={faded} />
-          <Corona world={world} calm={calm} />
-          {system.map((spec) => (
+          {hasStar && <Corona world={world} calm={calm} />}
+          {bodies.map((spec) => (
             <Body
               key={spec.id}
               world={world}
@@ -165,16 +180,16 @@ export default function Scene() {
               onHit={(spot, view) => launchMeteor(world, spec.id, spot, aimMeteor(view, spot, spec.radius))}
             />
           ))}
-          {system.map((spec) => (
+          {bodies.map((spec) => (
             <Air key={spec.id} world={world} spec={spec} faded={faded} />
           ))}
-          {system
+          {bodies
             .filter(({ rings }) => rings)
             .map((spec) => (
               <Rings key={spec.id} world={world} spec={spec} strip={textures['saturn-rings']} faded={faded} />
             ))}
           {/* Only the star and the planets have a nozzle. A moon is printed too, but without one. */}
-          {system
+          {bodies
             .filter(({ moonOf }) => !moonOf)
             .map((spec) => (
               <Nozzle key={spec.id} world={world} spec={spec} faded={faded} />
@@ -188,10 +203,10 @@ export default function Scene() {
       </div>
 
       <div className="frame" ref={frame}>
-        <Caption story={story} onScript={() => startLoop(world)} box={caption} />
+        <Caption story={story?.isForReal && lookAt ? null : story} onScript={() => startLoop(world)} box={caption} />
       </div>
       <div className="names">
-        {system.map((spec) => (
+        {bodies.map((spec) => (
           <button
             key={spec.id}
             ref={(button) => void (names.current[spec.id] = button)}
@@ -225,7 +240,7 @@ export default function Scene() {
 
       <div className="controls">
         <Intro story={story} exploring={exploring} />
-        {exploring ? <Help isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
+        {exploring ? <Help hasStar={hasStar} isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
         <p className="honest">A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
         {exploring && (
           <button

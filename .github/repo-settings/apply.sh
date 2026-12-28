@@ -35,6 +35,15 @@ gh api -X PUT "repos/$REPO/actions/permissions/fork-pr-contributor-approval" --s
   -f approval_policy=all_external_contributors
 echo "Actions: done"
 
+# The token for Cloudflare is in this environment, and not a normal secret: then a workflow on another branch can't use it.
+gh api -X PUT "repos/$REPO/environments/cloudflare" --silent \
+  -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+branches="repos/$REPO/environments/cloudflare/deployment-branch-policies"
+if [[ -z "$(gh api "$branches" --jq '.branch_policies[] | select(.name == "main") | .name')" ]]; then
+  gh api -X POST "$branches" --silent -f name=main
+fi
+echo "Environment for Cloudflare: done"
+
 # Update the ruleset if it exists, or else create it.
 id=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$RULESET\") | .id")
 if [[ -n "$id" ]]; then

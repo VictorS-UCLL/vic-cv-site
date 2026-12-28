@@ -138,6 +138,21 @@ h1 {
   white-space: nowrap;
 }
 
+/* Cloudflare adds `from-backup` when vicLab is down. See worker/index.ts. */
+.only-backup {
+  display: none;
+  margin-top: 1.75rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+.from-backup .only-backup {
+  display: block;
+}
+/* This part says that the page came from my laptop, and then it didn't. */
+.from-backup .trail {
+  display: none;
+}
+
 nav {
   display: none;
 }

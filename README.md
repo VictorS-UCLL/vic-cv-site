@@ -48,6 +48,8 @@ npm run size     # after a build: fails if the JavaScript is over 350 KB, zipped
 
 The bottom of the page shows these steps for the version you are looking at, with links to check them.
 
+My homelab is one laptop. When it is off, Cloudflare shows [a backup copy](HOW-IT-WORKS.md#when-viclab-is-really-down).
+
 ## Credits
 
 The Milky Way is by ESO/S. Brunier, and the clouds on Earth are by Solar System Scope (both CC BY 4.0).

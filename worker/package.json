@@ -1,0 +1,12 @@
+{
+  "name": "vic-cv-site-backup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cp _headers site/ && wrangler dev --local-upstream localhost:8080",
+    "deploy": "cp _headers site/ && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
