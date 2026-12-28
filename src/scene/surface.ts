@@ -207,6 +207,7 @@ const BEND = /* glsl */ `
   #ifdef USE_INSTANCING
     attribute vec3 rest; // of each piece: height of its layer, thickness of its layer, turn
     attribute float hot; // 1 when it was just printed, 0 when it is cold
+    attribute float fresh; // 1 when it belongs to a new version, see release.ts
     attribute float skin;
     vec3 bend(vec3 corner) {
       float height = rest.x + corner.y * rest.y;
@@ -233,6 +234,7 @@ const SHARED = /* glsl */ `
   varying vec3 facingAtRest;
   varying float isSkin;
   varying float heat;
+  varying float isNew;
   varying mat3 toView; // turns a direction in the planet into one as the camera sees it
 `;
 
@@ -269,11 +271,13 @@ const PLACE = /* glsl */ `
     atRest = bend(position);
     isSkin = skin;
     heat = hot;
+    isNew = fresh;
     toView = mat3(modelViewMatrix) * mat3(instanceMatrix);
   #else
     atRest = position;
     isSkin = 1.0;
     heat = 0.0;
+    isNew = 0.0;
     toView = mat3(modelViewMatrix);
   #endif
   vec3 transformed = stretched(atRest);
@@ -339,6 +343,9 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
   #else
   if (isSkin > 0.5) {
     ${paint}
+    // A new version has no craters yet: bare grey, with the lines of the printer still in it.
+    float seam = smoothstep(0.0, 0.12, abs(fract(atRest.y / layerHeight) - 0.5));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42) * (0.8 + 0.3 * cloudy(atRest * 14.0)) * mix(0.6, 1.0, seam), isNew);
     totalEmissiveRadiance += hotColour * heat * 2.4;
   } else {
     // Broken open. A dark crust, then rock, and a core that still glows right after an impact.
@@ -356,7 +363,7 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
     float line = abs(facingAtRest.y) > 0.5 ? reach * 16.0 : atRest.y / layerHeight;
     float groove = smoothstep(0.5, 0.36, abs(fract(line) - 0.5));
 
-    vec3 rock = mix(rockColour * 0.5, rockColour, smoothstep(0.45, 0.95, depth));
+    vec3 rock = mix(rockColour, vec3(0.3), isNew) * mix(0.5, 1.0, smoothstep(0.45, 0.95, depth));
     rock *= mix(0.45, 1.0, smoothstep(0.985, 0.95, depth)); // the crust
     diffuseColor.rgb = rock * (0.35 + 0.95 * h) * mix(0.62, 1.0, groove) * mix(1.0, 0.3, scorched);
 

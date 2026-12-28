@@ -188,6 +188,16 @@ article .when + .summary {
   margin-top: 0.35rem;
 }
 
+/* Without the scene there is nothing to ship to. */
+article .ship {
+  display: none;
+  justify-self: start;
+  margin-top: 1.1rem;
+}
+.has-scene article .ship {
+  display: block;
+}
+
 .project-links {
   display: flex;
   flex-wrap: wrap;
@@ -490,6 +500,10 @@ footer a {
   line-height: 1.5;
   text-shadow: 0 0 6px #000, 0 0 14px #000;
 }
+/* Chaos mode only has a button in Explore mode. */
+.controls:not(:has(.chaos)) {
+  grid-template-columns: 1fr repeat(2, auto);
+}
 /* The help says what to do with a mouse, or on a touch screen what to do with a finger. */
 .with-finger {
   display: none;
@@ -566,7 +580,8 @@ kbd {
   font-size: 0.8125rem;
 }
 @media (max-width: 40rem) {
-  .controls {
+  .controls,
+  .controls:not(:has(.chaos)) {
     grid-template-columns: repeat(3, auto);
     justify-content: space-between;
     column-gap: 0.5rem;
@@ -751,6 +766,7 @@ dialog td:last-child {
 .explore,
 .close,
 .how,
+.ship,
 .chaos {
   flex: none;
   padding: 0.65rem 1.25rem;
@@ -768,11 +784,15 @@ dialog td:last-child {
 }
 .chaos {
   min-width: 8rem; /* "Stop it" is shorter, and then the others would move */
+}
+.chaos,
+.ship {
   border-color: var(--red);
   background: #0b0b0d;
   color: var(--text);
 }
-.chaos[aria-disabled='true'] {
+.chaos[aria-disabled='true'],
+.ship[aria-disabled='true'] {
   border-color: var(--line);
   background: #0b0b0d;
   color: var(--line-strong);
@@ -781,7 +801,8 @@ dialog td:last-child {
 .explore:hover,
 .close:hover,
 .how:hover,
-.chaos:not([aria-disabled='true']):hover {
+.chaos:not([aria-disabled='true']):hover,
+.ship:not([aria-disabled='true']):hover {
   border-color: var(--red);
   background: var(--red);
 }

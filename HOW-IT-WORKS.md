@@ -107,8 +107,22 @@ loop dies with it. Here it is the same (`isLoopUp` in `state.ts`): after the bla
 however long you wait. For vicLab I would reinstall Talos and run `bootstrap/install.sh`. Here that is a
 button, which calls `startLoop` in `world.ts`. Nothing real runs. From there the loop does the rest.
 
-**Chaos mode** (`chaos.ts`) throws random meteors for 16 seconds, never at the star. Nothing tells the loop
-about it: it just finds more broken things than usual.
+**Chaos mode** (`chaos.ts`) throws random meteors at moons, never at the star. In between come five with a story:
+something that really happened (`src/data/incidents.ts`), at the planet of that project. The camera goes there
+first. Nothing tells the loop about it: it just finds more broken things than usual. The button is only there in
+Explore mode, and leaving Explore stops the meteors.
+
+## When you ship a bad version
+
+The button on the Cloud Ops card plays what Argo Rollouts did in my own test (`release.ts`):
+
+1. **Canary.** One in five gets the new version. So the top fifth of the planet is taken away, and printed again in grey.
+2. **Check failed.** Its requests go wrong, and crumbs fall off. The real check asks Prometheus every 30 seconds.
+3. **Rolled back.** The new version breaks off, and the old one is printed again.
+
+`release.ts` only takes pieces away. The loop does all the printing, as always. A piece doesn't know its version:
+`isNewVersion` in `state.ts` works it out from where it is and when it was printed. On a small screen the button
+opens Explore mode, because the planets are far above the card there.
 
 **The caption** says what the loop is doing, with the word that Argo CD has for it, in the picture itself
 (`explain.ts` and `Caption.tsx`). Like the loop, it only looks at what is there now. The names of the planets
@@ -199,7 +213,8 @@ The settings of the GitHub repo are code too: `.github/repo-settings/`, with one
   A project in `cv.ts` points to its body with `bodyId`
 - How a smash feels: the constants at the top of `impact.ts` and `debris.ts`
 - The supernova and black hole: the constants at the top of `blackHole.ts`
-- Chaos mode: the constants at the top of `chaos.ts`
+- Chaos mode: its stories in `src/data/incidents.ts`, its timing at the top of `chaos.ts`
+- The bad version: the constants at the top of `release.ts`. Its texts, and all others: `explain.ts`
 - How fast repairs go: the constants at the top of `printer.ts` and `drift.ts`
 - Where the camera stands: `src/scene/view.ts`. How hard you have to throw: `src/scene/throwing.ts`
 - The parts of the nozzle: `src/scene/hotend.ts`

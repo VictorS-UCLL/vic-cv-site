@@ -85,6 +85,18 @@ export interface BlackHole {
   darkFor: number;
 }
 
+/** A new version of a planet that turns out to be bad. See release.ts. */
+export interface Release {
+  bodyId: string;
+  /** Its new version starts at this piece, and goes on to the top. */
+  from: number;
+  startedAt: number;
+  step: 'replacing' | 'canary' | 'failing' | 'back';
+  /** How long this step has been going on. */
+  seconds: number;
+  crumbs: number;
+}
+
 /** A shower of meteors. See chaos.ts. */
 export interface Chaos {
   /** How many seconds the meteors keep coming, and how long until the next one. */
@@ -92,6 +104,8 @@ export interface Chaos {
   next: number;
   /** How many there were. */
   meteors: number;
+  /** How many of them had a story. */
+  told: number;
   /** How long everything has been fine again since they stopped. */
   healthyFor: number;
 }
@@ -108,6 +122,7 @@ export interface ActualState {
   /** The loop runs on the star, like Argo CD runs in the cluster that it looks after. No star, no loop. */
   isLoopUp: boolean;
   chaos: Chaos | null;
+  release: Release | null;
   /** The last thing that shook the camera. */
   shock: { at: number; strength: number };
 }
@@ -136,6 +151,13 @@ export function orbitVelocity(desired: BodySpec[], spec: BodySpec, time: number)
   const own = scale(subtract(orbitPosition(spec, time + 0.1), orbitPosition(spec, time)), 10);
   const planet = desired.find(({ id }) => id === spec.moonOf);
   return planet ? add(own, orbitVelocity(desired, planet, time)) : own;
+}
+
+/** True for a piece of a new version, also after it broke off. */
+export function isNewVersion({ release, bodies }: ActualState, bodyId: string, piece: number): boolean {
+  if (release?.bodyId !== bodyId || piece < release.from) return false;
+  const placedAt = bodies[bodyId].placedAt[piece];
+  return placedAt === null || (release.step !== 'back' && placedAt >= release.startedAt);
 }
 
 export const hasPieces = (body: BodyState) => body.placedAt.some((placedAt) => placedAt !== null);
@@ -175,6 +197,7 @@ export function createActualState(desired: BodySpec[]): ActualState {
     blackHole: null,
     isLoopUp: true,
     chaos: null,
+    release: null,
     shock: { at: -Infinity, strength: 0 },
   };
 }

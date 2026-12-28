@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { system } from '../data/system';
+import { incidents } from '../data/incidents';
 import { startSupernova } from './blackHole';
 import { startChaos, stopChaos } from './chaos';
 import { explain, findBroken } from './explain';
@@ -23,16 +24,23 @@ describe('chaos mode', () => {
     const world = createWorld(system);
     startChaos(world);
     let worst = 0;
+    const hit = new Set<string>();
     const seen: string[] = [];
     run(world, 60, () => {
       expect(world.statuses.viclab).toBe('Healthy');
       worst = Math.max(worst, findBroken(world).filter((spec) => !spec.moonOf).length);
+      for (const { bodyId } of world.actual.meteors) hit.add(bodyId);
       const term = explain(world)?.term ?? 'nothing';
       if (seen.at(-1) !== term) seen.push(term);
     });
     expect(worst).toBeGreaterThanOrEqual(2); // sometimes it is all of them
-    expect(seen).toEqual(['Chaos mode', 'Self-heal', 'Survived', 'nothing']);
+    expect(seen).toEqual(['Chaos mode', ...incidents.map(({ title }) => title), 'Self-heal', 'Survived', 'nothing']);
     expect(findBroken(world)).toEqual([]);
+    for (const { bodyId } of incidents) expect(hit).toContain(bodyId); // every story has its meteor
+  });
+
+  test('tells nothing about the project under NDA', () => {
+    for (const { bodyId } of incidents) expect(bodyId).not.toContain('ai-applications');
   });
 
   test('can be stopped', () => {

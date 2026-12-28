@@ -87,6 +87,20 @@ export function goToProject(bodyId: string): void {
   project.focus({ preventScroll: true });
 }
 
+/** The button on the page that ships a bad version. It only works while there is something to ship to. */
+export function useReleaseButton(canShip: boolean, ship: () => void): void {
+  useEffect(() => {
+    const button = document.querySelector<HTMLButtonElement>('.ship');
+    if (!button || !canShip) return;
+    button.ariaDisabled = 'false';
+    button.addEventListener('click', ship);
+    return () => {
+      button.ariaDisabled = 'true';
+      button.removeEventListener('click', ship);
+    };
+  }, [canShip, ship]);
+}
+
 /** False once an element has been scrolled out of the window. */
 export function useOnScreen(element: RefObject<Element | null>): boolean {
   const [onScreen, setOnScreen] = useState(true);

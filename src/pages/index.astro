@@ -3,7 +3,7 @@ import Loader from '../components/Loader.astro';
 import Sign from '../components/Sign.astro';
 import { cv } from '../data/cv';
 import { skillGroups } from '../data/skills';
-import { system } from '../data/system';
+import { RELEASED, system } from '../data/system';
 import headFont from '../fonts/barlow-condensed-latin-600-normal.woff2?url';
 import textFont from '../fonts/public-sans-latin-400-normal.woff2?url';
 import touchIcon from '../logo-touch.png?url&no-inline';
@@ -92,6 +92,10 @@ const iconOf = (bodyId: string) => {
               {project.when && <p class="when">{project.when}</p>}
               <p class="summary">{project.summary}</p>
               <p>{project.details}</p>
+              {project.bodyId === RELEASED && (
+                // Only there next to the scene, and it only works once the scene is ready.
+                <button class="ship" type="button" aria-disabled="true">Ship a bad version</button>
+              )}
               {project.links && (
                 <p class="project-links">
                   {project.links.map((link) => <a href={link.url}>{link.text}</a>)}

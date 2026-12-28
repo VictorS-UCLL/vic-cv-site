@@ -84,7 +84,9 @@ export function reconcile(
     if (canMove) actions.push({ type: 'move', bodyId: spec.id, to: home });
 
     const mustWait = unhealthy.some((other) => other.wave < spec.wave);
-    const isClear = drift === 0 && body.debris.length === 0 && !actual.blackHole;
+    // In a release, the old pieces have to be out of the way first.
+    const isMakingRoom = actual.release?.step === 'replacing' && actual.release.bodyId === spec.id;
+    const isClear = drift === 0 && body.debris.length === 0 && !actual.blackHole && !isMakingRoom;
     // Never print into flying debris or next to a black hole. The loop has no timer for this.
     // It looks again on every tick, and starts as soon as the space is clear.
     const canPrint = missing.length > 0 && !mustWait && isClear;
