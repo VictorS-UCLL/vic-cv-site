@@ -54,7 +54,7 @@ export function Rings({ world, spec, strip, faded }: { world: World; spec: BodyS
     shown.current += (goal - shown.current) * Math.min(elapsed * COME_AND_GO, 1);
     material.uniforms.strength.value = shown.current * (1 - (faded.current[spec.id] ?? 0));
     disc.current.position.set(...body.position);
-    lightFor(spec, world.actual.bodies, material.uniforms.sun.value);
+    lightFor(spec, world.actual, material.uniforms.sun.value);
     disc.current.visible = material.uniforms.strength.value > 0.01;
   });
 

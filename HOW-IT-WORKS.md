@@ -169,11 +169,15 @@ without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. Then the gr
 prepare. It does that in the background (`Studio` in `Lights.tsx`), and the scene stays hidden until it is
 done.
 
-There is one light with shadows. They only cover the planet you are looking at, so they are fine enough to
-glide (`MainLight` in `Lights.tsx`).
+**Light and shadows.** Every planet gets its light from the side of the star, and its moons get the same
+(`lightFor` in `sun.ts`). There are two kinds of shadows:
 
-That light always comes from the same side, so you never look at a dark planet. Only Saturn and its moons get
-theirs from the side of the star, because the shadow on the rings shows where the light comes from (`sun.ts`).
+- Of a whole planet or moon. That is a ball, so the graphics card works out for every pixel whether a ball
+  stands between it and the light (`pastOthers` in `surface.ts`). That is sharp from any distance, and costs
+  almost nothing.
+- Of everything else: broken pieces, meteors and the nozzle. Those have to be drawn from the side of the light
+  first (`MainLight` in `Lights.tsx`). It only happens while there is something like that around the planet you
+  are looking at. When you see everything, a nozzle counts as a simple rod.
 
 `quality.ts` keeps an eye on how long the frames take. When a computer can't keep up, it draws fewer
 pixels, step by step, and in the end no shadows. If a step doesn't help, it takes it back.

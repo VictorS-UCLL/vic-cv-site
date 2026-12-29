@@ -19,11 +19,12 @@ import {
   OneFactor,
   ShaderChunk,
   Vector3,
+  Vector4,
   type Texture,
 } from 'three';
 import type { BodySpec, SurfaceName } from '../data/system';
 import { NOISE, noiseUniforms } from './noise';
-import { SUN_DIRECTION } from './sun';
+import { MOST_OTHERS, SUN_DIRECTION } from './sun';
 import type { TextureName, Textures } from './textures';
 
 /** From where to where the rings of Saturn go, in times its radius. Both are the real numbers. */
@@ -237,6 +238,7 @@ const SHARED = /* glsl */ `
   varying float isSkin;
   varying float heat;
   varying float isNew;
+  varying vec3 inWorld;
   varying mat3 toView; // turns a direction in the planet into one as the camera sees it
 `;
 
@@ -283,6 +285,11 @@ const PLACE = /* glsl */ `
     toView = mat3(modelViewMatrix);
   #endif
   vec3 transformed = stretched(atRest);
+  #ifdef USE_INSTANCING
+    inWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #else
+    inWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif
   facingAtRest = objectNormal;
 `;
 
@@ -296,6 +303,11 @@ const PLACE_SHADOW = /* glsl */ `
 
 const TOOLS = /* glsl */ `
   uniform vec3 sun; // the side its light comes from, see sun.ts
+  uniform vec4 others[${MOST_OTHERS}]; // the balls between it and the light: where, and how big
+  uniform int othersCount;
+  uniform vec3 rodFrom; // the nozzle at work, see sun.ts
+  uniform vec3 rodTo;
+  uniform float rodThick;
   const float RINGS_FROM = float(${RINGS.from});
   const float RINGS_TO = float(${RINGS.to});
   uniform float faded; // 1 is gone, see Focus.tsx
@@ -323,6 +335,32 @@ const TOOLS = /* glsl */ `
     float fromBehind = fract(across + 0.5) - 0.5;
     across = fwidth(across) <= fwidth(fromBehind) + 0.0001 ? across : fromBehind;
     return vec2(across, 0.5 - asin(clamp(direction.y, -1.0, 1.0)) / 3.1415927);
+  }
+
+  float edge(float past, float ahead) {
+    float soft = 0.008 + 0.012 * ahead; // further away, the edge is softer
+    return smoothstep(-soft, soft, past);
+  }
+
+  /** How much of the light gets past everything around it. 0 is in the middle of a shadow. */
+  float pastOthers() {
+    float light = 1.0;
+    for (int i = 0; i < othersCount; i++) {
+      vec3 way = others[i].xyz - inWorld;
+      float ahead = dot(way, sun);
+      if (ahead > 0.0) light *= edge(length(way - sun * ahead) - others[i].w, ahead);
+    }
+    if (rodThick > 0.0) {
+      // The spot on the rod that comes closest to the way to the light.
+      vec3 rod = rodTo - rodFrom;
+      vec3 way = rodFrom - inWorld;
+      float along = dot(rod, sun);
+      float at = clamp((along * dot(way, sun) - dot(rod, way)) / max(dot(rod, rod) - along * along, 0.0001), 0.0, 1.0);
+      way += rod * at;
+      float ahead = dot(way, sun);
+      if (ahead > 0.0) light *= edge(length(way - sun * ahead) - rodThick, ahead);
+    }
+    return light;
   }
 
   float roughRock(vec3 at) { return cloudy(at * 7.0) + 0.5 * cloudy(at * 23.0); }
@@ -381,18 +419,17 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
 
 const NIGHT = /* glsl */ `
   // The light panels in Lights.tsx are there for the nozzle. Out here it is nearly dark.
-  reflectedLight.indirectDiffuse *= 0.1;
+  reflectedLight.indirectDiffuse *= 0.22;
   reflectedLight.indirectSpecular *= 0.12;
   // You only see the lights of the cities where it is night.
   float daylight = dot(reflectedLight.directDiffuse, vec3(0.4)) / (dot(diffuseColor.rgb, vec3(0.4)) + 0.02);
   totalEmissiveRadiance += cityLights * smoothstep(0.16, 0.02, daylight);
 `;
 
-/** Three.js has one direction for the main light. Here every body has its own. */
-const LIGHTS = ShaderChunk.lights_pars_begin.replace(
-  'light.direction = directionalLight.direction;',
-  'light.direction = normalize(mat3(viewMatrix) * sun);',
-);
+/** Three.js has one direction for the main light. Here every body has its own, and others can be in the way. */
+const LIGHTS = ShaderChunk.lights_pars_begin
+  .replace('light.color = directionalLight.color;', 'light.color = directionalLight.color * pastOthers();')
+  .replace('light.direction = directionalLight.direction;', 'light.direction = normalize(mat3(viewMatrix) * sun);');
 
 /** Which way is north on a planet that looks like this. */
 export const axisOf = (surface: SurfaceName) => new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), (-LOOKS[surface].tilt * Math.PI) / 180);
@@ -427,6 +464,11 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     time: { value: 0 },
     faded: { value: 0 },
     sun: { value: SUN_DIRECTION.clone() },
+    rodFrom: { value: new Vector3() },
+    rodTo: { value: new Vector3() },
+    rodThick: { value: 0 },
+    othersCount: { value: 0 },
+    others: { value: Array.from({ length: MOST_OTHERS }, () => new Vector4()) },
   };
 
   const material = new MeshStandardMaterial();
