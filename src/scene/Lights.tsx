@@ -12,13 +12,13 @@ import {
   type DirectionalLight,
   type PointLight,
 } from 'three';
-import { moonReach } from '../data/system';
+import { moonReach, system } from '../data/system';
 import type { Vec3 } from '../loop/vec';
 import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
 import { Judge, STEPS } from './quality';
-import { SUN } from './sun';
+import { lightFor, lightNow, SUN, SUN_DIRECTION, SUN_DISTANCE } from './sun';
 import { starHeat } from './supernova';
 
 interface Props {
@@ -78,7 +78,11 @@ function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
     now.reach += ((lookAt ? 1.3 * moonReach(lookAt) : ALL_ORBITS) - now.reach) * part;
     target.position.copy(now.middle);
     target.updateMatrixWorld();
-    position.set(...SUN).add(now.middle); // so the light always comes from the same direction
+    const spec = system.find(({ id }) => id === lookAt);
+    if (spec) lightFor(spec, world.actual.bodies, goal);
+    else goal.copy(SUN_DIRECTION);
+    lightNow.lerp(goal, part).normalize();
+    position.copy(lightNow).multiplyScalar(SUN_DISTANCE).add(now.middle);
     const { camera } = shadow;
     [camera.left, camera.right, camera.bottom, camera.top] = [-now.reach, now.reach, -now.reach, now.reach];
     camera.updateProjectionMatrix();

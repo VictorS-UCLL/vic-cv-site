@@ -17,6 +17,7 @@ import {
   MeshDepthMaterial,
   MeshStandardMaterial,
   OneFactor,
+  ShaderChunk,
   Vector3,
   type Texture,
 } from 'three';
@@ -120,9 +121,10 @@ const LOOKS: Record<SurfaceName, Look> = {
     // passes through them.
     paint: /* glsl */ `
       diffuseColor.rgb = pow(groundHere, vec3(1.3));
+      totalEmissiveRadiance += diffuseColor.rgb * 0.07; // the bright rings light up its night a little
       vec3 axis = vec3(0.0, 1.0, 0.0) * globe;
-      float reach = -dot(outwards, axis) / dot(SUN, axis);
-      float across = (length(outwards + SUN * reach) - RINGS_FROM) / (RINGS_TO - RINGS_FROM);
+      float reach = -dot(outwards, axis) / dot(sun, axis);
+      float across = (length(outwards + sun * reach) - RINGS_FROM) / (RINGS_TO - RINGS_FROM);
       if (reach > 0.0 && across > 0.0 && across < 1.0) diffuseColor.rgb *= 1.0 - 0.8 * texture2D(extraMap, vec2(across, 0.5)).a;
     `,
   },
@@ -293,7 +295,7 @@ const PLACE_SHADOW = /* glsl */ `
 `;
 
 const TOOLS = /* glsl */ `
-  const vec3 SUN = vec3(${SUN_DIRECTION.toArray().map((value) => value.toFixed(5))});
+  uniform vec3 sun; // the side its light comes from, see sun.ts
   const float RINGS_FROM = float(${RINGS.from});
   const float RINGS_TO = float(${RINGS.to});
   uniform float faded; // 1 is gone, see Focus.tsx
@@ -386,6 +388,12 @@ const NIGHT = /* glsl */ `
   totalEmissiveRadiance += cityLights * smoothstep(0.16, 0.02, daylight);
 `;
 
+/** Three.js has one direction for the main light. Here every body has its own. */
+const LIGHTS = ShaderChunk.lights_pars_begin.replace(
+  'light.direction = directionalLight.direction;',
+  'light.direction = normalize(mat3(viewMatrix) * sun);',
+);
+
 /** Which way is north on a planet that looks like this. */
 export const axisOf = (surface: SurfaceName) => new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), (-LOOKS[surface].tilt * Math.PI) / 180);
 
@@ -418,6 +426,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     burning: { value: 1 },
     time: { value: 0 },
     faded: { value: 0 },
+    sun: { value: SUN_DIRECTION.clone() },
   };
 
   const material = new MeshStandardMaterial();
@@ -429,6 +438,7 @@ export function createSurface(spec: BodySpec, textures: Textures) {
     shader.vertexShader = insert(vertex, 'begin_vertex', PLACE);
 
     let fragment = insert(shader.fragmentShader, 'common', `#include <common>\n${SHARED}\n${TOOLS}`);
+    fragment = insert(fragment, 'lights_pars_begin', LIGHTS);
     fragment = insert(fragment, 'map_fragment', PAINT(look.paint, look.maps !== undefined));
     fragment = insert(fragment, 'roughnessmap_fragment', '');
     fragment = insert(fragment, 'normal_fragment_maps', 'normal = normalize(toView * facing);');
