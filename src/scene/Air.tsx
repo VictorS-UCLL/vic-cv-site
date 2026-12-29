@@ -5,7 +5,7 @@ import { system, type BodySpec, type SurfaceName } from '../data/system';
 import { isStanding } from '../loop/state';
 import type { World } from '../loop/world';
 import type { Faded } from './Focus';
-import { SUN_DIRECTION } from './sun';
+import { lightFor } from './sun';
 import { NOISE, noiseUniforms } from './noise';
 import { starHeat, starSize } from './supernova';
 
@@ -66,7 +66,7 @@ export function Air({ world, spec, faded }: { world: World; spec: BodySpec; fade
         uniforms: {
           centre: { value: new Vector3() },
           colour: { value: new Color(air?.colour) },
-          sun: { value: SUN_DIRECTION },
+          sun: { value: new Vector3() },
           radius: { value: spec.radius },
           strength: { value: 0 },
         },
@@ -82,6 +82,7 @@ export function Air({ world, spec, faded }: { world: World; spec: BodySpec; fade
     const body = world.actual.bodies[spec.id];
     shell.current.position.set(...body.position);
     material.uniforms.centre.value.copy(shell.current.position);
+    lightFor(spec, world.actual.bodies, material.uniforms.sun.value);
     shown.current = follow(shown.current, isStanding(body) && !world.actual.blackHole ? air.strength : 0, elapsed); // the shockwave blows it away
     material.uniforms.strength.value = shown.current * (1 - (faded.current[spec.id] ?? 0));
     shell.current.visible = material.uniforms.strength.value > 0;

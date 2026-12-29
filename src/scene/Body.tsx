@@ -10,6 +10,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { createPiece } from './piece';
 import { starHeat, starSize } from './supernova';
+import { lightFor, lightNow } from './sun';
 import { createSurface } from './surface';
 import type { Faded } from './Focus';
 import type { Textures } from './textures';
@@ -95,9 +96,13 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
     group.current.visible = fading < 1;
     whole.current.visible = isWhole;
     whole.current.castShadow = fading < 0.5;
+    // The shadows only fit when they are made by light from the same side as its own.
+    const hasShadows = lightFor(spec, actual.bodies, uniforms.sun.value).dot(lightNow) > 0.99;
+    whole.current.receiveShadow = hasShadows;
     for (const mesh of meshes.current) {
       mesh.visible = showPieces && fading < 1;
       mesh.castShadow = fading < 0.5;
+      mesh.receiveShadow = hasShadows;
     }
     outsides.current.forEach((mesh, ring) => {
       mesh.visible = showPieces && fading > 0 && fading < 1;

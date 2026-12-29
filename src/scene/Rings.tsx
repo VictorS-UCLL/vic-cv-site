@@ -5,7 +5,7 @@ import type { BodySpec } from '../data/system';
 import { isStanding } from '../loop/state';
 import type { World } from '../loop/world';
 import type { Faded } from './Focus';
-import { SUN_DIRECTION } from './sun';
+import { lightFor } from './sun';
 import { axisOf, RINGS } from './surface';
 
 /** Higher is faster. */
@@ -27,7 +27,7 @@ const FRAGMENT = /* glsl */ `
   void main() {
     float across = (length(fromPlanet) / radius - float(${RINGS.from})) / float(${RINGS.to - RINGS.from});
     vec4 ice = texture2D(strip, vec2(across, 0.5));
-    // Behind the planet it is dark: the way to the sun goes through it there.
+    // Behind the planet it is dark: the way to the light goes through it there.
     float ahead = dot(fromPlanet, sun);
     float aside = length(fromPlanet - sun * ahead);
     float light = ahead < 0.0 ? smoothstep(0.98, 1.02, aside / radius) : 1.0;
@@ -43,7 +43,7 @@ export function Rings({ world, spec, strip, faded }: { world: World; spec: BodyS
   const shown = useRef(1);
   const flat = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), axisOf(spec.surface)), [spec]);
   const material = useMemo(() => {
-    const uniforms = { strip: { value: strip }, sun: { value: SUN_DIRECTION }, radius: { value: spec.radius }, strength: { value: 1 } };
+    const uniforms = { strip: { value: strip }, sun: { value: new Vector3() }, radius: { value: spec.radius }, strength: { value: 1 } };
     return new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, depthWrite: false, side: DoubleSide });
   }, [spec, strip]);
 
@@ -54,6 +54,7 @@ export function Rings({ world, spec, strip, faded }: { world: World; spec: BodyS
     shown.current += (goal - shown.current) * Math.min(elapsed * COME_AND_GO, 1);
     material.uniforms.strength.value = shown.current * (1 - (faded.current[spec.id] ?? 0));
     disc.current.position.set(...body.position);
+    lightFor(spec, world.actual.bodies, material.uniforms.sun.value);
     disc.current.visible = material.uniforms.strength.value > 0.01;
   });
 

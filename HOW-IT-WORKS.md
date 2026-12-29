@@ -172,6 +172,9 @@ done.
 There is one light with shadows. They only cover the planet you are looking at, so they are fine enough to
 glide (`MainLight` in `Lights.tsx`).
 
+That light always comes from the same side, so you never look at a dark planet. Only Saturn and its moons get
+theirs from the side of the star, because the shadow on the rings shows where the light comes from (`sun.ts`).
+
 `quality.ts` keeps an eye on how long the frames take. When a computer can't keep up, it draws fewer
 pixels, step by step, and in the end no shadows. If a step doesn't help, it takes it back.
 
