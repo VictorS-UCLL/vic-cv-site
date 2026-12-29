@@ -8,7 +8,7 @@ const env = {
     fetch: async ({ url }: Request) =>
       new URL(url).pathname === '/'
         ? new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"copy"' } })
-        : new Response(null, { status: 404 }),
+        : new Response(null, { status: new URL(url).pathname === '/_astro/in-both.js' ? 200 : 404 }),
   },
 };
 const visit = (path = '/') => worker.fetch(new Request(`https://vic-lab.dev${path}`), env, { passThroughOnException() {} });
@@ -30,6 +30,29 @@ describe('the backup', () => {
   test('also leaves a page that does not exist to vicLab', async () => {
     vicLab.mockResolvedValue(new Response('Not found', { status: 404 }));
     expect(await (await visit('/nothing')).text()).toBe('Not found');
+  });
+
+  test('hands out scripts and styles itself, without asking vicLab', async () => {
+    vicLab.mockClear();
+    expect((await visit('/_astro/in-both.js')).status).toBe(200);
+    expect(vicLab).not.toHaveBeenCalled();
+  });
+
+  test('gets a file that only the older version on vicLab has from there', async () => {
+    const answer = new Response('old script');
+    vicLab.mockResolvedValue(answer);
+    expect(await visit('/_astro/older.js')).toBe(answer);
+  });
+
+  test('never lets the browser remember that a file is missing', async () => {
+    vicLab.mockResolvedValue(new Response(null, { status: 530 }));
+    const missing = await visit('/_astro/older.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('Cache-Control')).toBe('no-store, no-transform');
+  });
+
+  test('is asked for every file, also the ones in _astro/', () => {
+    expect(readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8')).toMatch(/"run_worker_first": true/);
   });
 
   test.each([530, 502, 503, 522, 524])('gives the copy when Cloudflare says %i', async (status) => {

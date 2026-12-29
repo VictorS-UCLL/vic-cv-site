@@ -1,4 +1,4 @@
-// THE BACKUP. Runs at Cloudflare, between the visitor and my laptop. Every visit still goes to vicLab first.
+// THE BACKUP. Runs at Cloudflare, between the visitor and my laptop. The page still comes from vicLab first.
 // Only when that gives no answer, the visitor gets the copy that is stored here.
 
 interface Env {
@@ -21,6 +21,12 @@ export default {
   async fetch(request: Request, env: Env, context: { passThroughOnException(): void }): Promise<Response> {
     // If there is a mistake in this file, Cloudflare acts as if the file isn't there.
     context.passThroughOnException();
+    // Files in _astro/ have a piece of their contents in their name, so the copy is the same file. But vicLab can be a
+    // version behind, and then its page asks for files that aren't in the copy. Those come from vicLab.
+    if (new URL(request.url).pathname.startsWith('/_astro/')) {
+      const file = await env.COPY.fetch(request);
+      if (file.status !== 404) return file;
+    }
     return (await askVicLab(request)) ?? (await useCopy(request, env));
   },
 };
