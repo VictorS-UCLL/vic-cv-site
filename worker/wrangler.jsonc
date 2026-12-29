@@ -10,8 +10,8 @@
   "assets": {
     "directory": "site", // the files out of the container image. GitHub puts them there, see image.yml
     "binding": "COPY",
-    // The page has to come from vicLab. The files in _astro/ have a piece of their contents in their name, so the copy
-    // is the same file. Cloudflare hands those out itself, and they don't count for the limit of 100,000 a day.
-    "run_worker_first": ["/*", "!/_astro/*"]
+    // index.ts decides about every file. Without this, Cloudflare hands out the copy by itself, or a 404 for a file that
+    // only vicLab has.
+    "run_worker_first": true
   }
 }

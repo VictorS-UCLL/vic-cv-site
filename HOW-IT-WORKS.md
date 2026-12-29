@@ -225,8 +225,9 @@ when that gives an error, or no answer within 5 seconds, it hands out its own co
   hides "How this page got to you", because the copy didn't come from my laptop. The scene leaves the star out of the
   desired state, so the loop doesn't print it, and repairs everything else as always.
 - **Back by itself.** The browser may not keep the copy, so the next visit after the outage gets the real page.
-- **The photos and scripts** (`_astro/`) always come from Cloudflare's copy. Their names contain a piece of their contents,
-  so it is the same file, and one visit counts only once for the free limit of 100,000 a day.
+- **The photos and scripts** (`_astro/`) come from Cloudflare's copy when it has them. Their names contain a piece of their
+  contents, so it is the same file. vicLab can be a version behind, and then its page needs files that the copy doesn't
+  have. Those come from vicLab. Every file counts for the free limit of 100,000 requests a day, not only the page.
 
 Set up once, by hand:
 
