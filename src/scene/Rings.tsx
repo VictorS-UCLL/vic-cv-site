@@ -31,7 +31,7 @@ const FRAGMENT = /* glsl */ `
     float ahead = dot(fromPlanet, sun);
     float aside = length(fromPlanet - sun * ahead);
     float light = ahead < 0.0 ? smoothstep(0.98, 1.02, aside / radius) : 1.0;
-    gl_FragColor = vec4(ice.rgb * mix(0.03, 1.25, light), ice.a * strength);
+    gl_FragColor = vec4(ice.rgb * mix(0.06, 1.25, light), ice.a * strength);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

@@ -418,11 +418,12 @@ const PAINT = (paint: string, hasMaps: boolean) => /* glsl */ `
 `;
 
 const NIGHT = /* glsl */ `
-  // The light panels in Lights.tsx are there for the nozzle. Out here it is nearly dark.
-  reflectedLight.indirectDiffuse *= 0.22;
+  float daylight = dot(reflectedLight.directDiffuse, vec3(0.4)) / (dot(diffuseColor.rgb, vec3(0.4)) + 0.02);
+  // The light panels in Lights.tsx are there for the nozzle. Out here it is nearly dark. In the shade
+  // there is a bit more of it, or you would hardly see the night side of a planet.
+  reflectedLight.indirectDiffuse *= mix(0.36, 0.22, smoothstep(0.0, 0.6, daylight));
   reflectedLight.indirectSpecular *= 0.12;
   // You only see the lights of the cities where it is night.
-  float daylight = dot(reflectedLight.directDiffuse, vec3(0.4)) / (dot(diffuseColor.rgb, vec3(0.4)) + 0.02);
   totalEmissiveRadiance += cityLights * smoothstep(0.16, 0.02, daylight);
 `;
 
