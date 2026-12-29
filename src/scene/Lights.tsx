@@ -18,7 +18,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { tellProgress } from './pageHooks';
 import { Judge, STEPS } from './quality';
-import { lightFor, lightNow, SUN, SUN_DIRECTION, SUN_DISTANCE } from './sun';
+import { lightFor, mainLight, needsShadows, SUN, SUN_DISTANCE } from './sun';
 import { starHeat } from './supernova';
 
 interface Props {
@@ -53,6 +53,9 @@ const MOVE_SPEED = 4;
  * fixed number of pixels. So when you look at one planet, it only shows that planet and its moons. Then
  * the edges are fine, and a shadow glides instead of going from pixel to pixel.
  *
+ * It is only made while something is broken, being printed or hit. The shadow of a whole ball is worked
+ * out in surface.ts (`pastOthers`): that is sharper, and costs much less.
+ *
  * It also watches how long the frames take, and makes the picture simpler when the computer can't keep
  * up. See quality.ts.
  */
@@ -66,10 +69,12 @@ function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
     if (!light.current) return;
     const { shadow, position, target } = light.current;
     if (judge.watch(elapsed)) onSharpness(STEPS[judge.step].sharpness);
-    const { shadows } = STEPS[judge.step];
+    // When you see everything, they are only for the star.
+    const spec = system.find(({ id, orbit }) => (lookAt ? id === lookAt : !orbit))!;
+    mainLight.hasShadows = STEPS[judge.step].shadows && needsShadows(spec, world);
     // Switching them off for real would mean preparing every material again.
-    shadow.intensity = shadows ? 1 : 0;
-    shadow.autoUpdate = shadows;
+    shadow.intensity = mainLight.hasShadows ? 1 : 0;
+    shadow.autoUpdate = mainLight.hasShadows;
 
     const now = area.current;
     const part = 1 - Math.exp(-MOVE_SPEED * Math.min(elapsed, 0.1));
@@ -78,11 +83,8 @@ function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
     now.reach += ((lookAt ? 1.3 * moonReach(lookAt) : ALL_ORBITS) - now.reach) * part;
     target.position.copy(now.middle);
     target.updateMatrixWorld();
-    const spec = system.find(({ id }) => id === lookAt);
-    if (spec) lightFor(spec, world.actual.bodies, goal);
-    else goal.copy(SUN_DIRECTION);
-    lightNow.lerp(goal, part).normalize();
-    position.copy(lightNow).multiplyScalar(SUN_DISTANCE).add(now.middle);
+    mainLight.from.lerp(lightFor(spec, world.actual, goal), part).normalize();
+    position.copy(mainLight.from).multiplyScalar(SUN_DISTANCE).add(now.middle);
     const { camera } = shadow;
     [camera.left, camera.right, camera.bottom, camera.top] = [-now.reach, now.reach, -now.reach, now.reach];
     camera.updateProjectionMatrix();

@@ -10,7 +10,7 @@ import type { World } from '../loop/world';
 import { wantsLessMotion } from './motion';
 import { createPiece } from './piece';
 import { starHeat, starSize } from './supernova';
-import { lightFor, lightNow } from './sun';
+import { ballsBefore, familyOf, isBall, lightFor, mainLight, rodAt, WARM_UP_SECONDS } from './sun';
 import { createSurface } from './surface';
 import type { Faded } from './Focus';
 import type { Textures } from './textures';
@@ -19,9 +19,6 @@ import { isShot, whenHeld } from './trigger';
 
 /** How long a new piece takes to rise to its full height. */
 const LAYING_SECONDS = 0.1;
-/** The pieces are drawn for this long at the start, exactly where the whole planet is. You can't
-    see that, but it prepares the graphics card, so the first impact doesn't stutter. */
-const WARM_UP_SECONDS = 0.4;
 /** The inside of a broken planet glows this long before it is cold rock. */
 const GLOW_SECONDS = 1.6;
 /** Moving the mouse less than this while pressing, in pixels, is a click and not a drag. */
@@ -71,6 +68,7 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
 
   const shapes = world.shapes[spec.id];
   const perRing = shapes.length / RINGS;
+  const family = useMemo(() => familyOf(spec), [spec]);
   const surface = useMemo(() => createSurface(spec, textures), [spec, textures]);
   const geometries = useMemo(
     () => Array.from({ length: RINGS }, (_, ring) => createPieces(shapes.filter((shape) => shape.ring === ring), ring, spec.wedges)),
@@ -89,20 +87,26 @@ export function Body({ world, spec, textures, faded, canDrag, onPick, onHit }: P
     // A body that is whole and cold is drawn as one smooth ball. That looks the same as all its
     // pieces together, and it saves the graphics card a lot of work.
     // Going through all pieces of all bodies on every frame would be a waste: the loop knows it.
-    const isWhole = !spec.printed && body.debris.length === 0 && world.statuses[spec.id] === 'Healthy';
+    const isWhole = isBall(spec, world);
     const showPieces = !isWhole || actual.time < WARM_UP_SECONDS;
     const fading = faded.current[spec.id] ?? 0;
     surface.fade(fading);
     group.current.visible = fading < 1;
     whole.current.visible = isWhole;
-    whole.current.castShadow = fading < 0.5;
-    // The shadows only fit when they are made by light from the same side as its own.
-    const hasShadows = lightFor(spec, actual.bodies, uniforms.sun.value).dot(lightNow) > 0.99;
-    whole.current.receiveShadow = hasShadows;
+    // The drawn shadows only fit when they are made by light from the same side as its own.
+    const isLitAlike = lightFor(spec, actual, uniforms.sun.value).dot(mainLight.from) > 0.99;
+    uniforms.othersCount.value = ballsBefore(spec, family, uniforms.sun.value, world, uniforms.others.value);
+    const hasShadows = mainLight.hasShadows && isLitAlike && fading < 0.5;
+    whole.current.castShadow = whole.current.receiveShadow = hasShadows;
+    const rod = hasShadows ? undefined : rodAt(spec);
+    uniforms.rodThick.value = rod?.thick ?? 0;
+    if (rod) {
+      uniforms.rodFrom.value.copy(rod.from);
+      uniforms.rodTo.value.copy(rod.to);
+    }
     for (const mesh of meshes.current) {
       mesh.visible = showPieces && fading < 1;
-      mesh.castShadow = fading < 0.5;
-      mesh.receiveShadow = hasShadows;
+      mesh.castShadow = mesh.receiveShadow = hasShadows;
     }
     outsides.current.forEach((mesh, ring) => {
       mesh.visible = showPieces && fading > 0 && fading < 1;

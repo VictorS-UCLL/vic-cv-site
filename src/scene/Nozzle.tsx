@@ -6,6 +6,7 @@ import type { World } from '../loop/world';
 import type { Faded } from './Focus';
 import { filament, materials, parts } from './hotend';
 import { wantsLessMotion } from './motion';
+import { rods } from './sun';
 
 /** How far above the work a full-size nozzle appears and disappears. */
 const LIFT = 1.1;
@@ -30,6 +31,9 @@ const SMALL = 'small';
 
 /** The brass sticks out this far under the block. The parts above it are measured without it. */
 const BRASS = 0.05;
+/** From the heater block to the end of the cooler: the thick part, for its shadow. */
+const BLOCK = 0.25;
+const COOLER = 0.95;
 
 /**
  * The hot end of a 3D printer. The filament comes in through the tube at the top, melts in the
@@ -53,7 +57,10 @@ export function Nozzle({ world, spec, faded }: { world: World; spec: BodySpec; f
     // When its planet fades away, it pulls up and out of sight.
     const down = printer.lowered ** 2 * (3 - 2 * printer.lowered) * (1 - (faded.current[spec.id] ?? 0));
     group.current.visible = down > 0;
-    if (down === 0) return void (wasUp.current = true);
+    if (down === 0) {
+      delete rods[spec.id];
+      return void (wasUp.current = true);
+    }
     // It prints from straight above. But over a hole in a planet there is more planet, so for a
     // repair it comes from the side, square to the ground.
     away.copy(UP);
@@ -67,6 +74,10 @@ export function Nozzle({ world, spec, faded }: { world: World; spec: BodySpec; f
     const size = Math.min(spec.radius / FULL_SIZE_FROM, 1);
     group.current.position.set(position[0] + x, position[1] + y, position[2] + z).addScaledVector(away, (1 - down) * LIFT * size);
     group.current.scale.setScalar(Math.max(down, 0.001) * size);
+    const rod = (rods[spec.id] ??= { from: new Vector3(), to: new Vector3(), thick: 0 });
+    rod.from.copy(group.current.position).addScaledVector(away, BLOCK * size);
+    rod.to.copy(group.current.position).addScaledVector(away, COOLER * size);
+    rod.thick = 0.17 * size;
     details.current ??= group.current.getObjectsByProperty('name', SMALL);
     const isNear = camera.position.distanceTo(group.current.position) < DETAILS_WITHIN;
     for (const part of details.current) part.visible = isNear;
