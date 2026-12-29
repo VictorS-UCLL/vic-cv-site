@@ -114,7 +114,8 @@ Explore mode, and leaving Explore stops the meteors.
 
 ## When you ship a bad version
 
-The button on the Cloud Ops card plays what Argo Rollouts did in my own test (`release.ts`):
+The button is only there while you read about Cloud Ops, above the other buttons. It plays what Argo Rollouts did
+in my own test (`release.ts`):
 
 1. **Canary.** One in five gets the new version. So the top fifth of the planet is taken away, and printed again in grey.
 2. **Check failed.** Its requests go wrong, and crumbs fall off. The real check asks Prometheus every 30 seconds.

@@ -33,7 +33,6 @@ import {
   useExploreMode,
   useOnScreen,
   useProjectInView,
-  useReleaseButton,
 } from './pageHooks';
 import { STEPS } from './quality';
 import { Rings } from './Rings';
@@ -93,13 +92,12 @@ export default function Scene() {
   const at = story?.at ?? (exploring || story?.chaos ? null : project);
   const lookAt = calm || outage || !bodies.some(({ id }) => id === at) ? null : at;
 
-  const ship = useCallback(() => {
+  function ship() {
     startRelease(world, RELEASED);
     // On a small screen the planets are far above the button. Explore brings them here, and leaving it
     // puts you back at the button.
     if (getComputedStyle(stage.current!).position !== 'fixed') setExploring(true);
-  }, [world, setExploring]);
-  useReleaseButton(ready && canShip, ship);
+  }
 
   // Outside Explore there is no button to stop it.
   useEffect(() => {
@@ -241,6 +239,12 @@ export default function Scene() {
       <div className="controls">
         <Intro story={story} exploring={exploring} />
         {exploring ? <Help hasStar={hasStar} isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
+        {!exploring && project === RELEASED && (
+          // Out of sight the world stands still. Then a click goes on with a release that was busy already.
+          <button className="ship" type="button" aria-disabled={onScreen && !canShip} onClick={ship}>
+            Ship a bad version
+          </button>
+        )}
         <p className="honest">A real reconcile loop, running in your browser. It isn't connected to my cluster.</p>
         {exploring && (
           <button
