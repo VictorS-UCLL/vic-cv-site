@@ -61,6 +61,7 @@ const MOVE_SPEED = 4;
  */
 function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
   const light = useRef<DirectionalLight>(null);
+  const [calm] = useState(wantsLessMotion);
   const [judge] = useState(() => new Judge(devicePixelRatio));
   /** The middle of the part with shadows, and how far it reaches. */
   const area = useRef({ middle: new Vector3(), reach: ALL_ORBITS });
@@ -77,7 +78,7 @@ function MainLight({ world, lookAt, onSharpness }: Omit<Props, 'onReady'>) {
     shadow.autoUpdate = mainLight.hasShadows;
 
     const now = area.current;
-    const part = 1 - Math.exp(-MOVE_SPEED * Math.min(elapsed, 0.1));
+    const part = calm ? 1 : 1 - Math.exp(-MOVE_SPEED * Math.min(elapsed, 0.1)); // with the camera, at once
     goal.set(...(lookAt ? world.actual.bodies[lookAt].position : CENTRE));
     now.middle.lerp(goal, part);
     now.reach += ((lookAt ? 1.3 * moonReach(lookAt) : ALL_ORBITS) - now.reach) * part;

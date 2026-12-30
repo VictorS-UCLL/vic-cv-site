@@ -196,7 +196,7 @@ JavaScript or 3D it is never there. There are five points of contact:
 
 The other way round, the scene only gives the page text: the names, which are real buttons, and the
 status under them. React re-renders when that text changes, never per frame. If someone's system asks
-for less motion, there is no camera flight, and the planets stand still. Smashing still works.
+for less motion, the planets stand still, and the camera cuts to a planet instead of flying there. Smashing still works.
 
 **The camera** never flies in a straight line, because the star could be in the way. It keeps a distance
 from the star and a direction, and changes those, so every trip is a piece of a spiral (`fly` in
