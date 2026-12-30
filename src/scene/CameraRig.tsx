@@ -63,8 +63,9 @@ export function CameraRig({ world, frame, region, lookAt, isOutage, viewer }: Pr
     // change of plan halfway, without any timeline. That alone would start with a jerk. So a point
     // ahead does that, and the camera follows the point in the same way: then it also starts slowly.
     const { now: here, ahead } = flight.current ?? { now: goal, ahead: goal };
-    const next = fly(ahead, goal, seconds);
-    flight.current = { ahead: next, now: fly(here, next, seconds) };
+    // For less motion there is no way in between: it cuts to the planet, like a film.
+    const next = calm ? goal : fly(ahead, goal, seconds);
+    flight.current = { ahead: next, now: calm ? goal : fly(here, next, seconds) };
     const { from, at } = viewOf(flight.current.now);
 
     camera.position.set(...from);

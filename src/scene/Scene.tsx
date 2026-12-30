@@ -85,11 +85,11 @@ export default function Scene({ exploring }: { exploring: boolean }) {
   /** True when a name was held down by a finger. That can still end in a click. */
   const wasHeld = useRef(false);
 
-  // The body to see up close, or null to see everything. With reduced motion the camera never flies.
+  // The body to see up close, or null to see everything.
   // When the world ends or meteors rain on it, you see that, wherever you were. Afterwards you go back.
   // Something that happens at one planet is worth a closer look, also in Explore mode.
   const at = story?.at ?? (exploring || story?.chaos ? null : project);
-  const lookAt = calm || outage || !bodies.some(({ id }) => id === at) ? null : at;
+  const lookAt = outage || !bodies.some(({ id }) => id === at) ? null : at;
 
   // Outside Explore there is no button to stop it.
   useEffect(() => {
