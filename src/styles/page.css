@@ -354,32 +354,32 @@ footer a {
   display: none;
 }
 
-/* Small screens: first who I am, then a short scene, then the rest of the CV. In the HTML the scene comes
-   last, so that a screen reader and the Tab key get to the CV first. */
-.has-scene .stage-slot {
+/* Small screens: only the CV. The scene is there in Explore mode, and then it is the only thing. */
+.exploring .stage-slot {
   display: block;
-  height: 33rem;
+}
+/* The way in. On a wide screen the scene has its own button. */
+.open-scene {
+  display: none;
 }
 @media screen and (max-width: 59.99rem) {
-  /* Takes away the box of the CV, so the scene can stand between its parts. */
-  .has-scene main {
-    display: contents;
+  .has-scene .open-scene {
+    display: block;
+    width: fit-content;
+    margin-top: 1.75rem;
+    text-decoration: none;
   }
-  .has-scene main > * {
-    order: 1; /* the header and the scene stay at 0 */
-    width: min(100% - 2 * var(--edge), 44rem);
-    margin-inline: auto;
-    transition: opacity 0.4s;
+  .open-scene:hover {
+    color: #000;
   }
-  .has-scene main > header {
-    order: 0;
-    margin-block: 2.5rem 1.5rem;
+  .only-wide {
+    display: none;
   }
-  .has-scene main > footer {
-    margin-bottom: 4rem;
-  }
-  .exploring main > * {
-    opacity: 0;
+}
+@media (min-width: 60rem) {
+  .only-small,
+  .exploring .controls > :is(.short-help, .ship) {
+    display: none;
   }
 }
 .stage {
@@ -420,7 +420,7 @@ footer a {
   pointer-events: none;
   transition: opacity 0.6s;
 }
-/* Three.js switches off touch scrolling on its canvas. This gives it back. */
+/* Three.js switches off touch scrolling on its canvas. This gives it back, for a wide touch screen. */
 .space canvas {
   touch-action: pan-y !important;
 }
@@ -539,17 +539,10 @@ footer a {
   grid-template-columns: 1fr repeat(2, auto);
 }
 /* Only while you read about its planet: above the other buttons, on the right. */
-.controls > .ship {
-  grid-column: 2 / -1;
-  justify-self: end;
-}
-/* On a small screen the other buttons are far away, so it floats over the CV. */
-@media (max-width: 59.99rem) {
+@media (min-width: 60rem) {
   .controls > .ship {
-    position: fixed;
-    right: var(--edge);
-    bottom: 1rem;
-    z-index: 2;
+    grid-column: 2 / -1;
+    justify-self: end;
   }
 }
 /* With enough room it stands next to the line of help, so nothing moves when it comes. */
@@ -654,22 +647,37 @@ kbd {
   color: var(--quiet);
   font-size: 0.8125rem;
 }
-@media (max-width: 40rem) {
-  .controls,
-  .controls:not(:has(.chaos)) {
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
-    column-gap: 0.5rem;
+/* On a small screen the four buttons are as wide as each other: on one line, or two by two on a phone. */
+@media (max-width: 59.99rem) {
+  .controls {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.6rem;
   }
-  .honest,
-  .help {
+  .short-help {
+    margin-top: -0.3rem;
+  }
+  .honest {
     grid-column: 1 / -1;
   }
   .controls > button {
+    order: 1; /* after the text */
+    grid-column: auto;
+    justify-self: stretch;
     min-width: 0;
-    padding-inline: 0.7rem;
-    font-size: 0.875rem;
+    padding-inline: 0.5rem;
     white-space: nowrap;
+  }
+}
+@media (max-width: 40rem) {
+  .controls {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .controls > button {
+    padding-inline: 0.25rem;
+    font-size: 0.875rem;
+  }
+  .help .command {
+    font-size: 0.8125rem;
   }
 }
 
@@ -900,6 +908,7 @@ dialog td:last-child {
     margin-top: 9rem;
   }
   .has-scene .stage-slot {
+    display: block;
     height: 0;
   }
   .stage {
@@ -1015,6 +1024,25 @@ main {
 }
 .exploring .controls {
   padding-inline: var(--edge);
+}
+/* A phone on its side is too low for text under the planets, so it goes next to them. */
+@media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .exploring .stage {
+    flex-direction: row;
+    padding-bottom: 0;
+  }
+  .exploring .controls {
+    grid-template-columns: repeat(2, 1fr);
+    align-content: center;
+    width: min(22rem, 50%);
+    padding-inline: 1rem;
+  }
+  .exploring .intro {
+    display: block;
+  }
+  .exploring .mood + p {
+    display: none;
+  }
 }
 
 /* ---------- Paper ---------- */

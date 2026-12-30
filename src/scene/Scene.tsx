@@ -18,6 +18,7 @@ import { Body } from './Body';
 import { Caption } from './Caption';
 import { CameraRig, type Region } from './CameraRig';
 import { Crumbs } from './Crumbs';
+import { explore, leaveExplore } from './exploring';
 import { Focus, type Faded } from './Focus';
 import { Help, Intro, ShortHelp } from './Help';
 import { HowItWorks } from './HowItWorks';
@@ -30,7 +31,6 @@ import {
   goToProject,
   isBackup,
   tellOpened,
-  useExploreMode,
   useOnScreen,
   useProjectInView,
 } from './pageHooks';
@@ -52,7 +52,7 @@ const PUSHES: Record<string, Vec3> = {
 /** How fast Shift and an arrow key throw a planet. */
 const KEY_THROW_SPEED = 18;
 
-export default function Scene() {
+export default function Scene({ exploring }: { exploring: boolean }) {
   // Waits here until the photos are in. Until then the page shows nothing where the scene goes.
   const textures = use(loadTextures());
   const [calm] = useState(wantsLessMotion);
@@ -81,7 +81,6 @@ export default function Scene() {
   const [ready, setReady] = useState(false);
   const isReady = useCallback(() => setReady(true), []);
   const project = useProjectInView();
-  const [exploring, setExploring] = useExploreMode();
   const [sharpness, setSharpness] = useState(STEPS[0].sharpness);
   /** True when a name was held down by a finger. That can still end in a click. */
   const wasHeld = useRef(false);
@@ -92,13 +91,6 @@ export default function Scene() {
   const at = story?.at ?? (exploring || story?.chaos ? null : project);
   const lookAt = calm || outage || !bodies.some(({ id }) => id === at) ? null : at;
 
-  function ship() {
-    startRelease(world, RELEASED);
-    // On a small screen the planets are far above the button. Explore brings them here, and leaving it
-    // puts you back at the button.
-    if (getComputedStyle(stage.current!).position !== 'fixed') setExploring(true);
-  }
-
   // Outside Explore there is no button to stop it.
   useEffect(() => {
     if (!exploring) stopChaos(world);
@@ -108,7 +100,7 @@ export default function Scene() {
   function pick(spec: BodySpec) {
     const id = spec.moonOf ?? spec.id;
     if (!exploring) return goToProject(id);
-    setExploring(false);
+    leaveExplore(id);
     requestAnimationFrame(() => goToProject(id)); // once the CV is back
   }
 
@@ -238,10 +230,11 @@ export default function Scene() {
 
       <div className="controls">
         <Intro story={story} exploring={exploring} />
-        {exploring ? <Help hasStar={hasStar} isOutage={outage} onEnd={() => startSupernova(world)} /> : <ShortHelp />}
-        {!exploring && project === RELEASED && (
-          // Out of sight the world stands still. Then a click goes on with a release that was busy already.
-          <button className="ship" type="button" aria-disabled={onScreen && !canShip} onClick={ship}>
+        <ShortHelp />
+        {exploring && <Help hasStar={hasStar} isOutage={outage} onEnd={() => startSupernova(world)} />}
+        {/* Next to the CV it belongs to one project. On a small screen it is in Explore mode, see page.css. */}
+        {(exploring || project === RELEASED) && (
+          <button className="ship" type="button" aria-disabled={!canShip} onClick={() => startRelease(world, RELEASED)}>
             Ship a bad version
           </button>
         )}
@@ -257,7 +250,7 @@ export default function Scene() {
           </button>
         )}
         <HowItWorks />
-        <button className="explore" type="button" onClick={() => setExploring(!exploring)}>
+        <button className="explore" type="button" onClick={() => (exploring ? leaveExplore() : explore())}>
           {exploring ? 'Back to CV' : 'Explore'}
         </button>
       </div>
