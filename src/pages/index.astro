@@ -40,13 +40,15 @@ const iconOf = (bodyId: string) => {
       if (document.createElement('canvas').getContext('webgl2')) {
         document.documentElement.classList.add('has-scene');
         // The loading screen comes once per visit, and not for a link to a part of the page.
-        let hasLoaded = location.hash !== '';
+        // A small screen starts with only the CV, so there is nothing to wait for.
+        let hasLoaded = location.hash !== '' || !matchMedia('(min-width: 60rem)').matches;
         try {
           hasLoaded ||= sessionStorage.getItem('has-loaded') !== null;
         } catch {}
         // It prints the star, and the backup copy has none.
         hasLoaded ||= document.documentElement.classList.contains('from-backup');
-        if (!hasLoaded) document.documentElement.classList.add('loading');
+        // Explore mode is only the scene, so there you always see that it is coming.
+        if (!hasLoaded || location.hash === '#explore') document.documentElement.classList.add('loading');
       }
     </script>
   </head>
@@ -75,6 +77,8 @@ const iconOf = (bodyId: string) => {
             ))
           }
         </ul>
+        {/* Only on a small screen that can show the scene. On a wide one, the scene has its own button. */}
+        <a class="explore open-scene" href="#explore" target="_self">Explore the planets</a>
         <p class="only-backup">My homelab is offline right now. This is the backup copy.</p>
       </header>
 

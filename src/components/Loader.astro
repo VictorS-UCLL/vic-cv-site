@@ -3,6 +3,7 @@
 //
 // It is only there while <html> has the class `loading`. The script at the top of index.astro sets
 // that on the first visit, and never without JavaScript or WebGL. So the CV never waits for nothing.
+// On a small screen it comes when you open Explore mode, because only then the scene is loaded.
 import { cv } from '../data/cv';
 import { system } from '../data/system';
 import { HOT } from '../scene/surface';
@@ -34,10 +35,11 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
     <span class="doing">Heating the nozzle</span>
     <span class="percent">0%</span>
   </div>
-  <button class="skip" type="button">Skip <kbd class="with-mouse">Esc</kbd></button>
+  <button class="skip" type="button"><span>Skip</span> <kbd class="with-mouse">Esc</kbd></button>
 </div>
 
 <script>
+  import { isExploring, leaveExplore, onExploring } from '../scene/exploring';
   import type { Opened, Progress } from '../scene/pageHooks';
 
   /** It never takes longer than this. The CV is what people came for. */
@@ -56,21 +58,33 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
 
   const page = document.documentElement;
   const loader = document.querySelector<HTMLElement>('.loader')!;
+  let hasScene = false;
+  addEventListener('scene-opened', () => (hasScene = true), { once: true });
   if (page.classList.contains('loading')) start();
-  else loader.remove();
+  onExploring(() => {
+    if (isExploring() && !hasScene && !page.classList.contains('loading')) start();
+  });
 
   function start() {
+    // In Explore mode there is nothing behind this screen yet. So it stays until the scene is there, or you go back.
+    const mustWait = isExploring();
+    page.classList.add('loading');
+    loader.classList.remove('leaving', 'shining');
+    loader.classList.toggle('must-wait', mustWait);
     const find = <T extends Element>(selector: string) => loader.querySelector<T>(selector)!;
     const drawing = find<SVGSVGElement>('svg');
     const layers = Number(drawing.dataset.layers);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    drawing.style.transform = '';
+    find('.skip span').textContent = mustWait ? 'Back to CV' : 'Skip';
+    let isOver = false;
     let goal = 0.1; // how far the scene is, and how far the print is
     let printed = 0;
     let opened: Opened | null = null;
     let last = performance.now();
 
     function draw(now: number) {
-      if (!loader.isConnected || loader.classList.contains('leaving')) return;
+      if (isOver) return;
       printed = Math.min(printed + (now - last) / 1000 / (opened ? PRINT.ready : PRINT.waiting), goal);
       last = now;
 
@@ -111,6 +125,7 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
       const middle = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
       const isInView = to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight;
       setTimeout(() => {
+        if (isOver) return;
         if (!calm && isInView) {
           drawing.style.transformOrigin = `${middle.x - box.x}px ${middle.y - box.y}px`;
           drawing.style.transform = `translate(${to.x - middle.x}px, ${to.y - middle.y}px) scale(${to.radius / (from.width / 2)})`;
@@ -120,10 +135,11 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
     }
 
     function leave() {
-      if (loader.classList.contains('leaving')) return;
+      if (isOver) return;
+      isOver = true;
       loader.classList.add('leaving');
       page.classList.remove('loading');
-      setTimeout(() => loader.remove(), 1300);
+      setTimeout(() => loader.classList.remove('leaving'), 1300);
       for (const [type, listener] of listeners) removeEventListener(type, listener);
       try {
         sessionStorage.setItem('has-loaded', 'yes'); // once per visit is enough
@@ -140,13 +156,15 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
         opened = (event as CustomEvent<Opened>).detail;
         goal = 1;
       }],
-      ['keydown', (event) => (event as KeyboardEvent).key === 'Escape' && leave()],
-      // Somebody who starts to scroll wants to read.
-      ['scroll', leave],
     ];
+    if (mustWait) listeners.push(['hashchange', leave]);
+    else {
+      listeners.push(['keydown', (event) => (event as KeyboardEvent).key === 'Escape' && leave()]);
+      listeners.push(['scroll', leave]); // somebody who starts to scroll wants to read
+      setTimeout(leave, LONGEST * 1000 - performance.now());
+    }
     for (const [type, listener] of listeners) addEventListener(type, listener, { passive: true });
-    find('.skip').addEventListener('click', leave);
-    setTimeout(leave, LONGEST * 1000 - performance.now());
+    find<HTMLButtonElement>('.skip').onclick = () => (mustWait ? leaveExplore() : leave());
   }
 </script>
 
@@ -167,6 +185,13 @@ const { layers, colour } = system.find((spec) => spec.orbit === null)!;
   /* If the script never comes, this takes the screen away. */
   :global(.loading) .loader {
     animation: give-up 0.6s 8s forwards;
+  }
+  :global(.loading) .loader.must-wait {
+    animation: none;
+  }
+  /* The backup copy has no star to print, so there it is only the progress. */
+  :global(.from-backup) svg {
+    visibility: hidden;
   }
   @keyframes give-up {
     to {

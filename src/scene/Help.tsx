@@ -19,11 +19,11 @@ const Shoot = () => (
   </>
 );
 
-/** The one line next to the CV. */
+/** The one line next to the CV, and on a small screen in Explore mode. */
 export const ShortHelp = () => (
   <p className="short-help">
     <Mouse>Click</Mouse>
-    <Finger>Tap</Finger> a planet to read about it. <Shoot /> to break it.
+    <Finger>Tap</Finger> a planet to read about it. <Shoot /> to break it.<span className="only-small"> Drag to throw it.</span>
   </p>
 );
 
@@ -34,11 +34,11 @@ interface HelpProps {
   onEnd: () => void;
 }
 
-/** Everything you can do here, for Explore mode. */
+/** Everything you can do here, for Explore mode. A small screen only gets the command. */
 export function Help({ hasStar, isOutage, onEnd }: HelpProps) {
   return (
     <ul className="help">
-      <li>
+      <li className="only-wide">
         <Mouse>
           <Key>Click</Key>
         </Mouse>
@@ -47,26 +47,26 @@ export function Help({ hasStar, isOutage, onEnd }: HelpProps) {
         </Finger>{' '}
         a planet to land on its project
       </li>
-      <li>
+      <li className="only-wide">
         <Shoot /> it to send a meteor
       </li>
       {hasStar && (
         <>
-          <li>
+          <li className="only-wide">
             <Shoot /> <b>vicLab</b> to end the world
           </li>
           <li>
-            {!isOutage && 'or run'}{' '}
+            {!isOutage && <span className="only-wide">or run </span>}
             <Command onRun={onEnd} answer={isOutage ? <span><i>star</i> "viclab" deleted</span> : undefined}>
               kubectl delete star viclab
             </Command>
           </li>
         </>
       )}
-      <li>
+      <li className="only-wide">
         <Key>Drag</Key> a planet away, or throw it out of the universe
       </li>
-      <li className="with-mouse">
+      <li className="with-mouse only-wide">
         No mouse? <Key>Tab</Key> to a name, then <Key>Enter</Key>, <Key>{MODIFIER}</Key> + <Key>Enter</Key> or the arrow
         keys. <Key>Shift</Key> + arrow throws it
       </li>

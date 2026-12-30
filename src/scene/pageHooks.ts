@@ -1,6 +1,7 @@
 // How the scene and the page work together. The page itself knows nothing about the scene.
 
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import { isExploring, leaveExplore, onExploring } from './exploring';
 
 /** The steps of getting the scene ready, and from where to where each one is on the way to 1. */
 const STEPS = { photos: [0.1, 0.4], programs: [0.4, 1] } as const;
@@ -106,12 +107,12 @@ export function useOnScreen(element: RefObject<Element | null>): boolean {
  * Explore mode. The page under it stays exactly where it is, but can't be reached: `inert` takes
  * it away from the keyboard and from screen readers. The styles for `exploring` do the rest.
  */
-export function useExploreMode(): [boolean, (exploring: boolean) => void] {
-  const [exploring, setExploring] = useState(false);
+export function useExploreMode(): boolean {
+  const exploring = useSyncExternalStore(onExploring, isExploring);
   useEffect(() => {
     if (!exploring) return;
     const cv = document.getElementById('cv');
-    const leave = (event: KeyboardEvent) => event.key === 'Escape' && setExploring(false);
+    const leave = (event: KeyboardEvent) => event.key === 'Escape' && leaveExplore();
     document.documentElement.classList.add('exploring');
     cv?.setAttribute('inert', '');
     addEventListener('keydown', leave);
@@ -121,5 +122,5 @@ export function useExploreMode(): [boolean, (exploring: boolean) => void] {
       removeEventListener('keydown', leave);
     };
   }, [exploring]);
-  return [exploring, setExploring];
+  return exploring;
 }

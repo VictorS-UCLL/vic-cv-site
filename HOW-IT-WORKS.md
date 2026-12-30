@@ -123,7 +123,7 @@ in my own test (`release.ts`):
 
 `release.ts` only takes pieces away. The loop does all the printing, as always. A piece doesn't know its version:
 `isNewVersion` in `state.ts` works it out from where it is and when it was printed. On a small screen the button
-opens Explore mode, because the planets are far above the card there.
+is in Explore mode, because there are no planets next to the CV there.
 
 **The caption** says what the loop is doing, with the word that Argo CD has for it, in the picture itself
 (`explain.ts` and `Caption.tsx`). Like the loop, it only looks at what is there now. The names of the planets
@@ -169,6 +169,12 @@ without the scene. `SceneLoader.tsx` fetches the 3D code afterwards. Then the gr
 prepare. It does that in the background (`Studio` in `Lights.tsx`), and the scene stays hidden until it is
 done.
 
+**On a small screen** (narrower than 60rem: phones, and tablets held upright) the page is only the CV. The scene isn't even
+downloaded. "Explore the planets" opens it over the whole window, with the loading screen in between the first time.
+
+**Explore mode has its own address**, `#explore` (`exploring.ts`). So the way in is a normal link, and the back button of a
+phone brings you back to the CV. On a laptop it works the same.
+
 **Light and shadows.** Every planet gets its light from the side of the star, and its moons get the same
 (`lightFor` in `sun.ts`). There are two kinds of shadows:
 
@@ -182,8 +188,9 @@ done.
 `quality.ts` keeps an eye on how long the frames take. When a computer can't keep up, it draws fewer
 pixels, step by step, and in the end no shadows. If a step doesn't help, it takes it back.
 
-On a first visit you see a loading screen in the meantime (`Loader.astro`): vicLab is printed, and flies to
-its place. It shows the real progress, never takes longer than 6 seconds, and you can skip it. Without
+On a first visit with a laptop you see a loading screen in the meantime (`Loader.astro`): vicLab is printed, and flies to
+its place. It shows the real progress, never takes longer than 6 seconds, and you can skip it. In Explore mode there is nothing behind
+it yet, so there it stays until the scene is ready, or you go back. Without
 JavaScript or 3D it is never there. There are five points of contact:
 
 | On the page | What it does |
